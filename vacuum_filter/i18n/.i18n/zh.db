@@ -1,0 +1,136 @@
+$w5_yh4LQ7z0uEtQlwzuWDQ
+3rseotdWwt2cWTnPJCr09Q # vacuum_filter
+2rdATaMzBayUhtqlYB0h3Q 动态 Vacuum Filter，支持高负载写入、查询与删除，面向 `no_std` 与便携向量化场景。
+C6h5B3cKKtw4FGhoop_Q3g 基于 Wang & Zhou（VLDB）的 Alternate Range 寻址与对称对合映射，在维持局部性的同时支持高槽位利用率。发生驱逐链超限时按逆序回滚全部替换，并返回 `Error::Full`，保证已写入键不会丢失。
+74NQWFnHJ63oE2MhSLvkjA 提供 `Vf8` 与 `Vf16` 不同指纹宽度，均内置零 `unsafe` 的向量桶匹配内核；`no_std` 环境下自动使用目标平台基线后端。
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+BToVobQvOJ2eIicmbQg8UA # 使用
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+QJuF3krGQ7QLynYhXbfTMw use vacuum_filter::{Error, Vf8, Vf16};
+Hq9mIoCrZ-Mwb0NYJM-fCQ fn main() -> Result<(), Error> {
+WiYHteNPwtC6uwWWH4gSBw let mut vf8 = Vf8::with_capacity(1_024);
+MhztVoPCKJGjyl6JSzgezQ for key in [b"alpha".as_slice(), b"beta", b"gamma", b"delta"] {
+QuGXQA1Ys0OvbIjLPYqGrg vf8.insert_key(key)?;
+L05mnx1aMaJ20OH1TYePtA assert!(vf8.contains_key(b"beta"));
+A7fz0oyt3AkErm_-WU7-ug assert!(!vf8.contains_key(b"epsilon"));
+x6gipYVXi8G4avwUqIml7Q // 删除一个键，其余已写入键保持可达。
+FG-XYKT3zGOeOAM5KI641Q assert!(vf8.delete_key(b"beta"));
+HFsxtahXnfev2axKF8hfoA assert!(!vf8.contains_key(b"beta"));
+VlLkqaMifuLr8PPX94AzQQ assert!(vf8.contains_key(b"alpha"));
+p88w8PR1_TcJkjfRVLtfJQ // 批量查询复用预哈希值，并采用交错向量匹配。
+kF78PnwJZVAn4HfKH2tT2g let probe_li = [
+42pQWfqPFPR4C7mwuAcmtQ ihash::hash64(b"alpha"),
+EgD_nDrRvKRzvWeBHu6YFA ihash::hash64(b"gamma"),
+v_yQ0Ce0WEol5iSDWRt1Ag ihash::hash64(b"epsilon"),
+ziN4PeEzZ6c-HY12hhVOpw let mut out = [false; 3];
+EA9Beelpxp8X5HXnZ2jijg vf8.contains_batch(&probe_li, &mut out);
+n_zaH7cVVBtIr2OuG-EjPw assert_eq!(out, [true, true, false]);
+uZd3sfFlun5U3INbE4E09w // Vf16 降低误报率，接口与 Vf8 保持对称。
+pn23GrnkpmUtxn37YEmIPg let mut vf16 = Vf16::with_capacity(1_024);
+kjJih-adYsrQvnQS1zjQiA let h = ihash::hash64(b"omega");
+PFfhofvA8cV0ZfkTPt6UbQ vf16.insert_hash(h)?;
+IR4p4QbAAP4m7HQQ1kGeYA assert!(vf16.contains_hash(h));
+w6GTIAScVXgOIf5wn_ui1Q println!(
+NrUHRTI0DDNW6adlOGHwRA "vf8 len={} load={:.4} bytes={}, vf16 len={} bytes={}",
+QGBmrXFQujsZqRymBvUyvA vf8.len(),
+SdbKsUU0DoNqrrAdfcNk1Q vf8.load_factor(),
+a5Jh8siEJtZpj9NKyCdCLA vf8.bytes(),
+0xo2R0bMj8abNm7F8PYmlg vf16.len(),
+wmR6zEVmsJN8UthNBd2ciA vf16.bytes()
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # 接口
+Lw4J2RxTpsuQEwe09GDCmQ `Vf8` 与 `Vf16` 暴露对称的方法集合：
+TTehur1QcnEorR_eIkeixQ `with_capacity(item_n)`：按目标容量分配桶数组，自动处理空容量与极小容量边界。
+kSaxIzPxWmBPaArj4Yl8uA `insert_hash(hash)` / `insert_key(key)`：写入预哈希值或原始键；驱逐超限时完整回滚并返回 `Error::Full`。
+FIv6Dvg1vDYrRQ8b65AnQQ `contains_hash(hash)` / `contains_key(key)`：并行匹配主桶与备用桶的指纹槽。
+csiSO1PwDxxDm0qw_vbsaQ `contains_batch(hash_li, out)`：按输入与输出切片的公共前缀批量查询。
+U0YSpqd0X3Yg2V1felETNA `delete_hash(hash)` / `delete_key(key)`：移除一个匹配的指纹副本，返回是否删除成功。
+6iSH3z-OZ4XWvOmAeQMNBw `len()` / `is_empty()` / `capacity()` / `load_factor()` / `bytes()`：读取当前状态与指纹存储开销。
+QD6KILTkJqQGKVAmgnk57A `clear()`：清空全部槽位并保留已分配内存。
+IwPpsMi12VvpzJQf80JFng # 错误类型
+jGk-pmxiNSfRg--c9ZdXKQ `Error::Full`：达到驱逐上限无法继续插入，已完成全部回滚。
+_5vhGMqupacI13U8yO8NTQ `Error::CapacityOverflow`：容量计算超出可寻址内存范围。
+zjqgviBgh6cQREaqw8SUoA # 特性与依赖
+e1K8SxJk93HjssgUJkATTg 默认启用 `std` 特性以开启运行时向量指令分派；关闭默认特性后仅依赖 `alloc`。
+3eWJ5CqLGu-tobJU7AU7AQ [ihash](https://crates.io/crates/ihash)：原始键哈希计算。
+z051E-C8SI2YUeqFqOpaSQ [fearless_simd](https://crates.io/crates/fearless_simd)：安全便携向量匹配。
+@README.md/en/w5_yh4LQ7z0uEtQlwzuWDQ
+3rseotdWwt2cWTnPJCr09Q # vacuum_filter
+2rdATaMzBayUhtqlYB0h3Q Dynamic Vacuum Filter supporting high-load writes, queries, and deletions, targeting `no_std` and portable vectorization scenarios.
+C6h5B3cKKtw4FGhoop_Q3g Based on Wang & Zhou (VLDB)'s Alternate Range addressing and symmetric involutive mapping, supporting high slot utilization while maintaining locality. When an eviction chain exceeds the limit, all replacements are rolled back in reverse order and `Error::Full` is returned, ensuring that written keys are not lost.
+74NQWFnHJ63oE2MhSLvkjA Provides `Vf8` and `Vf16` with different fingerprint widths, both with built-in zero-`unsafe` vector bucket matching kernels; under `no_std`, automatically uses the target platform's baseline backend.
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+BToVobQvOJ2eIicmbQg8UA # Usage
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+QJuF3krGQ7QLynYhXbfTMw use vacuum_filter::{Error, Vf8, Vf16};
+Hq9mIoCrZ-Mwb0NYJM-fCQ fn main() -> Result<(), Error> {
+WiYHteNPwtC6uwWWH4gSBw let mut vf8 = Vf8::with_capacity(1_024);
+MhztVoPCKJGjyl6JSzgezQ for key in [b"alpha".as_slice(), b"beta", b"gamma", b"delta"] {
+QuGXQA1Ys0OvbIjLPYqGrg vf8.insert_key(key)?;
+L05mnx1aMaJ20OH1TYePtA assert!(vf8.contains_key(b"beta"));
+A7fz0oyt3AkErm_-WU7-ug assert!(!vf8.contains_key(b"epsilon"));
+x6gipYVXi8G4avwUqIml7Q // Delete a key; other already-written keys remain reachable.
+FG-XYKT3zGOeOAM5KI641Q assert!(vf8.delete_key(b"beta"));
+HFsxtahXnfev2axKF8hfoA assert!(!vf8.contains_key(b"beta"));
+VlLkqaMifuLr8PPX94AzQQ assert!(vf8.contains_key(b"alpha"));
+p88w8PR1_TcJkjfRVLtfJQ // Batch queries reuse precomputed hashes and use interleaved vector matching.
+kF78PnwJZVAn4HfKH2tT2g let probe_li = [
+42pQWfqPFPR4C7mwuAcmtQ ihash::hash64(b"alpha"),
+EgD_nDrRvKRzvWeBHu6YFA ihash::hash64(b"gamma"),
+v_yQ0Ce0WEol5iSDWRt1Ag ihash::hash64(b"epsilon"),
+ziN4PeEzZ6c-HY12hhVOpw let mut out = [false; 3];
+EA9Beelpxp8X5HXnZ2jijg vf8.contains_batch(&probe_li, &mut out);
+n_zaH7cVVBtIr2OuG-EjPw assert_eq!(out, [true, true, false]);
+uZd3sfFlun5U3INbE4E09w // Vf16 reduces the false positive rate; its API remains symmetric with Vf8.
+pn23GrnkpmUtxn37YEmIPg let mut vf16 = Vf16::with_capacity(1_024);
+kjJih-adYsrQvnQS1zjQiA let h = ihash::hash64(b"omega");
+PFfhofvA8cV0ZfkTPt6UbQ vf16.insert_hash(h)?;
+IR4p4QbAAP4m7HQQ1kGeYA assert!(vf16.contains_hash(h));
+w6GTIAScVXgOIf5wn_ui1Q println!(
+NrUHRTI0DDNW6adlOGHwRA "vf8 len={} load={:.4} bytes={}, vf16 len={} bytes={}",
+QGBmrXFQujsZqRymBvUyvA vf8.len(),
+SdbKsUU0DoNqrrAdfcNk1Q vf8.load_factor(),
+a5Jh8siEJtZpj9NKyCdCLA vf8.bytes(),
+0xo2R0bMj8abNm7F8PYmlg vf16.len(),
+wmR6zEVmsJN8UthNBd2ciA vf16.bytes()
+IiaUsE3iirBwE11e74ZaEA Ok(())
+j9puHgaNvpb1sY_XsgqlVw ```
+chuYXfB1PfdE_QTkVw4REw # API
+Lw4J2RxTpsuQEwe09GDCmQ `Vf8` and `Vf16` expose a symmetric set of methods:
+TTehur1QcnEorR_eIkeixQ `with_capacity(item_n)`: allocates the bucket array according to the target capacity and automatically handles empty capacity and very small capacity edge cases.
+kSaxIzPxWmBPaArj4Yl8uA `insert_hash(hash)` / `insert_key(key)`: inserts a precomputed hash or raw key; when the eviction limit is exceeded, fully rolls back and returns `Error::Full`.
+FIv6Dvg1vDYrRQ8b65AnQQ `contains_hash(hash)` / `contains_key(key)`: matches fingerprint slots in the primary and alternate buckets in parallel.
+csiSO1PwDxxDm0qw_vbsaQ `contains_batch(hash_li, out)`: batch queries over the common prefix of the input and output slices.
+U0YSpqd0X3Yg2V1felETNA `delete_hash(hash)` / `delete_key(key)`: removes one matching fingerprint copy and returns whether deletion succeeded.
+6iSH3z-OZ4XWvOmAeQMNBw `len()` / `is_empty()` / `capacity()` / `load_factor()` / `bytes()`: reads the current state and fingerprint storage overhead.
+QD6KILTkJqQGKVAmgnk57A `clear()`: clears all slots and retains allocated memory.
+IwPpsMi12VvpzJQf80JFng # Error Types
+jGk-pmxiNSfRg--c9ZdXKQ `Error::Full`: the eviction limit has been reached and insertion cannot continue; full rollback has been completed.
+_5vhGMqupacI13U8yO8NTQ `Error::CapacityOverflow`: the capacity calculation exceeds the addressable memory range.
+zjqgviBgh6cQREaqw8SUoA # Features and Dependencies
+e1K8SxJk93HjssgUJkATTg The `std` feature is enabled by default to enable runtime vector instruction dispatch; when default features are disabled, it depends only on `alloc`.
+3eWJ5CqLGu-tobJU7AU7AQ [ihash](https://crates.io/crates/ihash): raw key hash computation.
+z051E-C8SI2YUeqFqOpaSQ [fearless_simd](https://crates.io/crates/fearless_simd): safe portable vector matching.
+$hM4YhseyWg5iw8TRiVcbkA
+hSPAURM6WzjoR7hZLeSyMA # 性能评测
+_t-zfvdgY7vhU7AqKIVcwA 评测环境为 Apple M2 Max，使用 `bench` 配置文件（开启全量链接时优化）实测，负载率 0.9042，全部插入与删除均无丢失且向量与标量结果一致。
+AkkHNm4YOtM6Z0jlTXopyg `Vf8` 空间占用：1.106 B/key（约 8.85 bits/key）
+Zu6HymoCn1OohDOS8HkdUw `Vf8` 插入吞吐：57.27 M op/s，删除吞吐：99.28 M op/s
+9X52Ulfo53vSB-xKdUW7YA `Vf8` 单点查询：向量 533.10 M op/s，标量 186.83 M op/s（加速 2.85 倍）
+pUFNKZRsD8eypcZmQyEMoA `Vf8` 批量查询：向量 593.25 M op/s，标量 209.03 M op/s（加速 2.84 倍）
+lWY_6iQGYeG5DMRj3l0Uvw `Vf16` 空间占用：2.212 B/key
+uW8t-DJowC7ew-O3X85NAg `Vf16` 插入吞吐：55.94 M op/s，删除吞吐：99.08 M op/s
+xd5MgQlCJGUKQH8wVAUAhA `Vf16` 单点查询：向量 488.95 M op/s，标量 144.43 M op/s（加速 3.39 倍）
+b7DfTGWPnKAaSAFkzZz0oA `Vf16` 批量查询：向量 530.92 M op/s，标量 171.24 M op/s（加速 3.10 倍）
+@bench.md/en/hM4YhseyWg5iw8TRiVcbkA
+hSPAURM6WzjoR7hZLeSyMA # Performance Benchmarks
+_t-zfvdgY7vhU7AqKIVcwA Benchmarked on an Apple M2 Max with the `bench` profile (full-linking optimization enabled), load factor 0.9042; all insertions and deletions were lossless, and vector and scalar results agreed.
+AkkHNm4YOtM6Z0jlTXopyg `Vf8` space footprint: 1.106 B/key (~8.85 bits/key)
+Zu6HymoCn1OohDOS8HkdUw `Vf8` insert throughput: 57.27 M op/s, delete throughput: 99.28 M op/s
+9X52Ulfo53vSB-xKdUW7YA `Vf8` point query: vector 533.10 M op/s, scalar 186.83 M op/s (2.85× speedup)
+pUFNKZRsD8eypcZmQyEMoA `Vf8` batch query: vector 593.25 M op/s, scalar 209.03 M op/s (2.84× speedup)
+lWY_6iQGYeG5DMRj3l0Uvw `Vf16` space footprint: 2.212 B/key
+uW8t-DJowC7ew-O3X85NAg `Vf16` insert throughput: 55.94 M op/s, delete throughput: 99.08 M op/s
+xd5MgQlCJGUKQH8wVAUAhA `Vf16` point query: vector 488.95 M op/s, scalar 144.43 M op/s (3.39× speedup)
+b7DfTGWPnKAaSAFkzZz0oA `Vf16` batch query: vector 530.92 M op/s, scalar 171.24 M op/s (3.10× speedup)

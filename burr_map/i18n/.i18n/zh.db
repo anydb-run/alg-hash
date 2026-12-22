@@ -1,0 +1,132 @@
+$ugqnj1TXOGcPhjroL6MDIQ
+k5vfriGXRDRnMGLWDTA6sg # burr_map
+A47d7XQX3tUV0lZ1nagH8g 面向静态只读键值映射的 Bumped Ribbon Retrieval（BuRR）实现，支持任意位宽值存储（1 到 64 位）、接近信息论下界的空间开销、无对齐要求的零拷贝视图，以及基于 `fearless_simd` 的带状 GF(2) 向量化点积查询。
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_GojbSemJblchqyzfyB9cg # 特性
+ovKwFlH0Ko-ibjtgX8u1ew 纯 `no_std` + `alloc` 实现，无 `unsafe` 代码
+Eifd4OSdl5-QFImXWI8Ckg 使用多层带状线性系统与分桶溢出阈值（bump threshold），尾项落入有序精确回退区，确保唯一键集合构建成功
+J5Kn90yh_gdJo9p26OTNAA 写入值自动按位宽掩码截断，查询未收录键时返回任意同位宽值
+BerzLZO_9X0pPcckwPk54A 严格带版本号的序列化格式，解码时完整校验魔数、版本、位宽、布局、填充位与尾部冗余，支持任意对齐字节切片的零拷贝借用
+C4DRvlhLJ5Vug2sof0Lj9Q 针对常见字节对齐位宽（8、16、32、64 位）提供无分支 SIMD 点积与四路交错批量查询，并在 `no_std` 环境下回退到编译期基准向量级别
+d43qQInY_dId-WEfcYtS-g # 使用演示
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+6Vm7FffnKMr8t_wNjwYmIQ use burr_map::{BurrMap, BurrMapRef};
+53yoarXKcgMFjPUtlkeeYw fn main() {
+vm6fHrj06GpN-jgnH16sfQ let pair_li = [
+AEeij167D1CSOwIjfPlTnw ("alpha", 11u64),
+XtGdHPseDDz1Hd5A8ymUzQ ("beta", 22),
+NPM6UfnMkCwCuAbaAbBXmQ ("gamma", 33),
+1QW_3Il1zIez1LuiZxOOYA ("delta", 44),
+A3yi4CJZIRcx-4qyZ6u3tQ // 以 8 位值宽度构建静态只读映射
+F7tAI8chpYU4RS6blxO6sQ let map = BurrMap::from_key_vals(&pair_li, 8).expect("build burr map");
+PF0RlBXym0zu2YdrOXP9Lg for &(key, expected) in &pair_li {
+UNr0gC3WyFqw-yKyUoIb1g assert_eq!(map.get_key(key.as_bytes()), expected);
+_BQ_qRlWYHbO9JUZ_6YNRg // 序列化后直接零拷贝借用视图进行查询
+vcLs5cqPfQmORry9TfYZmA let wire = map.to_bytes();
+oEyMKkwK00XfPiprTupu2A let view = BurrMapRef::from_bytes(&wire).expect("borrow burr map");
+YPCpZOegNbX8rXWTbfJ8pw assert_eq!(view.get_key(b"beta"), 22);
+w6GTIAScVXgOIf5wn_ui1Q println!(
+-2DwOmJoMizEVhd7_KtKNQ "len={} bits={} bytes={} overhead={:.4}",
+Hut4G21bL_0M-GUu-r_iLQ map.len(),
+pQ8hy1IXfuXMEGVqw3BXlg map.bits(),
+AwcVZyL9j4RA0U6-sj-3jQ map.bytes(),
+wAgs2iydYK2a0DO2fB4Ybw map.overhead_ratio(),
+j9puHgaNvpb1sY_XsgqlVw ```
+W5RoG9RiPq57Km0_NDO9cQ # 接口说明
+8IsiMsajo4d7qdybGqz5Ug # BurrMap
+TvE4w_a-N35sc6_skML3Ug `from_pairs`：从预哈希的 `(hash, val)` 对构建映射，拒绝重复哈希与越界位宽
+RkfYJzjYcbxijPQrbVsQdQ `from_key_vals`：使用 `ihash::hash64` 对字节键哈希后构建映射
+ZtPsvm7O6hcn65E_QT1ftA `get_hash` / `get_key`：单键查询
+nposE8evgEb_h6524Ks1Ng `get_batch`：批量哈希查询，写入输入与输出切片的公共前缀
+HcvrgcilyxmsIb8KDkQmGw `len` / `is_empty` / `bits`：返回键数量、是否为空与值位宽
+Tt6OOeHDKD22g5THsLLxZw `bytes` / `overhead_ratio`：返回完整序列化字节数与相对理想下界的额外空间比例
+T3FQOeC9cOZbYuHRPQV3vg `to_bytes` / `from_bytes`：编码与解码严格校验的二进制格式
+1W4EEyKfRinCOc-NfhOxNg `as_ref`：借用为零拷贝视图 `BurrMapRef`
+gxvHYgVMmp4A0oCer47eBQ # BurrMapRef
+Q-9BfGysuU0_m5cnlOl85g `from_bytes`：零堆分配校验并借用字节切片，无对齐要求
+kfs6Igh6kkinGsRDw-v2MQ `get_hash` / `get_key` / `get_batch`：与 `BurrMap` 一致的查询接口
+HcvrgcilyxmsIb8KDkQmGw `len` / `is_empty` / `bits`：返回键数量、是否为空与值位宽
+WycEL19j7LSo6NpBH_G1wQ # Error
+e88PYLBFqu0AUiDzUa9AWQ `DuplicateKey`：输入存在重复键哈希
+qovj6qGWcQITNpcmwK9UhA `InvalidBits`：值位宽不在 `1..=64` 范围内
+lF7TyryC0ABFlj0ySK8Z2g `InvalidFormat`：魔数、版本、保留标志、填充位或尾部字节非法
+1tWtLaW9cBdaHOT2_seobQ `Truncated`：输入缓冲区提前结束
+-mnIlu3r9hK1uuu6mFnwgw `InvalidLayout`：头部、层参数或回退区约束被破坏
+5vtR1N33Vyi1fSAHmzquMw # 相关依赖
+mON8VRVEdKM08HnwmtdsuA [ihash](https://crates.io/crates/ihash)：确定性高速 64 位非加密哈希
+AKbIQjapRsgflLSrknsK0w [fearless_simd](https://crates.io/crates/fearless_simd)：零 `unsafe` 跨平台 SIMD 抽象
+@README.md/en/ugqnj1TXOGcPhjroL6MDIQ
+k5vfriGXRDRnMGLWDTA6sg # burr_map
+A47d7XQX3tUV0lZ1nagH8g A Bumped Ribbon Retrieval (BuRR) implementation for static read-only key-value maps, supporting arbitrary bit-width value storage (1 to 64 bits), space overhead close to the information-theoretic lower bound, zero-copy views with no alignment requirements, and banded GF(2) vectorized dot-product queries based on `fearless_simd`.
+Gg9tu7ev0fmbvOYk-7djzg ${ ./bench.md }
+_GojbSemJblchqyzfyB9cg # Features
+ovKwFlH0Ko-ibjtgX8u1ew Pure `no_std` + `alloc` implementation with no `unsafe` code
+Eifd4OSdl5-QFImXWI8Ckg Uses a multi-level banded linear system and per-bucket bump threshold, with tail items falling into an ordered exact fallback region, ensuring successful construction for unique key sets
+J5Kn90yh_gdJo9p26OTNAA Written values are automatically masked to the bit width; querying a missing key returns an arbitrary value of the same bit width
+BerzLZO_9X0pPcckwPk54A Strictly versioned serialization format; decoding fully validates magic number, version, bit width, layout, padding bits, and trailing redundancy, and supports zero-copy borrowing from arbitrarily aligned byte slices
+C4DRvlhLJ5Vug2sof0Lj9Q Provides branchless SIMD dot products and four-way interleaved batch queries for common byte-aligned bit widths (8, 16, 32, 64 bits), and falls back to compile-time baseline vector levels in `no_std` environments
+d43qQInY_dId-WEfcYtS-g # Usage Example
+tcViWnnpe7GAcwOmm6dJ8g ```rust
+6Vm7FffnKMr8t_wNjwYmIQ use burr_map::{BurrMap, BurrMapRef};
+53yoarXKcgMFjPUtlkeeYw fn main() {
+vm6fHrj06GpN-jgnH16sfQ let pair_li = [
+AEeij167D1CSOwIjfPlTnw ("alpha", 11u64),
+XtGdHPseDDz1Hd5A8ymUzQ ("beta", 22),
+NPM6UfnMkCwCuAbaAbBXmQ ("gamma", 33),
+1QW_3Il1zIez1LuiZxOOYA ("delta", 44),
+A3yi4CJZIRcx-4qyZ6u3tQ // Build a static read-only map with 8-bit value width
+F7tAI8chpYU4RS6blxO6sQ let map = BurrMap::from_key_vals(&pair_li, 8).expect("build burr map");
+PF0RlBXym0zu2YdrOXP9Lg for &(key, expected) in &pair_li {
+UNr0gC3WyFqw-yKyUoIb1g assert_eq!(map.get_key(key.as_bytes()), expected);
+_BQ_qRlWYHbO9JUZ_6YNRg // After serialization, query directly through a zero-copy borrowed view
+vcLs5cqPfQmORry9TfYZmA let wire = map.to_bytes();
+oEyMKkwK00XfPiprTupu2A let view = BurrMapRef::from_bytes(&wire).expect("borrow burr map");
+YPCpZOegNbX8rXWTbfJ8pw assert_eq!(view.get_key(b"beta"), 22);
+w6GTIAScVXgOIf5wn_ui1Q println!(
+-2DwOmJoMizEVhd7_KtKNQ "len={} bits={} bytes={} overhead={:.4}",
+Hut4G21bL_0M-GUu-r_iLQ map.len(),
+pQ8hy1IXfuXMEGVqw3BXlg map.bits(),
+AwcVZyL9j4RA0U6-sj-3jQ map.bytes(),
+wAgs2iydYK2a0DO2fB4Ybw map.overhead_ratio(),
+j9puHgaNvpb1sY_XsgqlVw ```
+W5RoG9RiPq57Km0_NDO9cQ # API Description
+8IsiMsajo4d7qdybGqz5Ug # BurrMap
+TvE4w_a-N35sc6_skML3Ug `from_pairs`: Builds a map from pre-hashed `(hash, val)` pairs, rejecting duplicate hashes and out-of-range bit widths
+RkfYJzjYcbxijPQrbVsQdQ `from_key_vals`: Builds a map after hashing byte keys with `ihash::hash64`
+ZtPsvm7O6hcn65E_QT1ftA `get_hash` / `get_key`: Single-key lookup
+nposE8evgEb_h6524Ks1Ng `get_batch`: Batch hash lookup that writes to the common prefix of the input and output slices
+HcvrgcilyxmsIb8KDkQmGw `len` / `is_empty` / `bits`: Return the number of keys, whether the map is empty, and the value bit width
+Tt6OOeHDKD22g5THsLLxZw `bytes` / `overhead_ratio`: Return the total serialized byte count and the extra space ratio relative to the ideal lower bound
+T3FQOeC9cOZbYuHRPQV3vg `to_bytes` / `from_bytes`: Encode and decode the strictly validated binary format
+1W4EEyKfRinCOc-NfhOxNg `as_ref`: Borrow as the zero-copy view `BurrMapRef`
+gxvHYgVMmp4A0oCer47eBQ # BurrMapRef
+Q-9BfGysuU0_m5cnlOl85g `from_bytes`: Validate and borrow a byte slice with zero heap allocation and no alignment requirements
+kfs6Igh6kkinGsRDw-v2MQ `get_hash` / `get_key` / `get_batch`: Query interface consistent with `BurrMap`
+HcvrgcilyxmsIb8KDkQmGw `len` / `is_empty` / `bits`: Return the number of keys, whether the map is empty, and the value bit width
+WycEL19j7LSo6NpBH_G1wQ # Error
+e88PYLBFqu0AUiDzUa9AWQ `DuplicateKey`: The input contains duplicate key hashes
+qovj6qGWcQITNpcmwK9UhA `InvalidBits`: The value bit width is outside the `1..=64` range
+lF7TyryC0ABFlj0ySK8Z2g `InvalidFormat`: Invalid magic number, version, reserved flags, padding bits, or trailing bytes
+1tWtLaW9cBdaHOT2_seobQ `Truncated`: The input buffer ends prematurely
+-mnIlu3r9hK1uuu6mFnwgw `InvalidLayout`: The header, level parameters, or fallback region constraints are violated
+5vtR1N33Vyi1fSAHmzquMw # Related Dependencies
+mON8VRVEdKM08HnwmtdsuA [ihash](https://crates.io/crates/ihash): Deterministic, high-speed 64-bit non-cryptographic hash
+AKbIQjapRsgflLSrknsK0w [fearless_simd](https://crates.io/crates/fearless_simd): Cross-platform SIMD abstraction with zero `unsafe`
+$1raB6B0HwgyF37da5XZvbg
+hSPAURM6WzjoR7hZLeSyMA # 性能评测
+BFJL0l_UufUr5b4t3fl39A 评测环境为 Apple M2 Max，使用 `bench` 配置文件（开启全量链接时优化）实测，十万键样本下向量与标量结果全部一致。
+UNY9GJjBf8xxnKZEPAZOmA 8 位值（`bits=8`）：8.2557 bits/key，额外开销 0.03196，构建 15.92 ms
+FJJWQaxNK1Z9nam-YPzzwA 8 位值单点查询：向量 162.65 M op/s，标量 21.64 M op/s（加速 7.52 倍）
+CQniDF6_KfVhcuWEj9cKgQ 8 位值批量查询：向量 184.05 M op/s，标量 21.96 M op/s（加速 8.38 倍）
+j3VpwfWqisoHtun_g2L0qQ 32 位值（`bits=32`）：32.6283 bits/key，额外开销 0.01964，构建 10.83 ms
+VinqLAK2N20oveSbkEtEUA 32 位值单点查询：向量 67.66 M op/s，标量 20.95 M op/s（加速 3.23 倍）
+HtwNXGBGh2D_TLCQrtIM7w 32 位值批量查询：向量 85.45 M op/s，标量 20.69 M op/s（加速 4.13 倍）
+@bench.md/en/1raB6B0HwgyF37da5XZvbg
+hSPAURM6WzjoR7hZLeSyMA # Performance Evaluation
+BFJL0l_UufUr5b4t3fl39A Evaluated on an Apple M2 Max with the `bench` profile (optimized for full linking). On a 100,000-key sample, all vector and scalar results matched exactly.
+UNY9GJjBf8xxnKZEPAZOmA 8-bit values (`bits=8`): 8.2557 bits/key, extra overhead 0.03196, build 15.92 ms
+FJJWQaxNK1Z9nam-YPzzwA 8-bit point query: vector 162.65 M op/s, scalar 21.64 M op/s (7.52× speedup)
+CQniDF6_KfVhcuWEj9cKgQ 8-bit batch query: vector 184.05 M op/s, scalar 21.96 M op/s (8.38× speedup)
+j3VpwfWqisoHtun_g2L0qQ 32-bit values (`bits=32`): 32.6283 bits/key, extra overhead 0.01964, build 10.83 ms
+VinqLAK2N20oveSbkEtEUA 32-bit point query: vector 67.66 M op/s, scalar 20.95 M op/s (3.23× speedup)
+HtwNXGBGh2D_TLCQrtIM7w 32-bit batch query: vector 85.45 M op/s, scalar 20.69 M op/s (4.13× speedup)
