@@ -137,14 +137,14 @@ fn empty_filter() {
 
 #[test]
 fn invalid_descriptors_are_rejected() {
-  assert!(Desc::new(0, 8, 0).is_err());
-  assert!(Desc::new(0, 3, 6).is_err());
-  assert!(Desc::new(0, 8, 12).is_err());
+  assert_eq!(Desc::new(0, 8, 0), Err(Error::InvalidLayout));
+  assert_eq!(Desc::new(0, 3, 6), Err(Error::InvalidLayout));
+  assert_eq!(Desc::new(0, 8, 12), Err(Error::InvalidLayout));
   // 2 * seg_len overflows the 32-bit span.
-  assert!(Desc::new(0, 1 << 30, 3 << 30).is_err());
-  assert!(Desc::new(0, 1 << 21, 1 << 21).is_err());
+  assert_eq!(Desc::new(0, 1 << 30, 3 << 30), Err(Error::InvalidLayout));
+  assert_eq!(Desc::new(0, 1 << 21, 1 << 21), Err(Error::InvalidLayout));
   #[cfg(target_pointer_width = "64")]
-  assert!(Desc::for_size(u32::MAX as usize + 1).is_err());
+  assert_eq!(Desc::for_size(u32::MAX as usize + 1), Err(Error::TooLarge));
 }
 
 #[test]
@@ -301,15 +301,22 @@ fn corrupted_fingerprints_are_rejected() {
   assert!(full.contains(key_li[0]));
 
   for cut in [1, fp.len() / 2, fp.len() - 1] {
-    assert!(
-      Bf8Ref::from_parts(n, desc.seed, desc.seg_len, desc.seg_count_len, &fp[..cut]).is_err(),
+    assert_eq!(
+      Bf8Ref::from_parts(n, desc.seed, desc.seg_len, desc.seg_count_len, &fp[..cut]).unwrap_err(),
+      Error::InvalidLayout,
       "truncated fingerprint_li must be rejected"
     );
   }
   // A mismatched descriptor with a consistent-looking length is also caught:
   // a non-power-of-two seg_len fails layout, a halved one fails the length check.
-  assert!(Bf8Ref::from_parts(n, desc.seed, desc.seg_len + 1, desc.seg_count_len, fp).is_err());
-  assert!(Bf8Ref::from_parts(n, desc.seed, desc.seg_len / 2, desc.seg_count_len, fp).is_err());
+  assert_eq!(
+    Bf8Ref::from_parts(n, desc.seed, desc.seg_len + 1, desc.seg_count_len, fp).unwrap_err(),
+    Error::InvalidLayout
+  );
+  assert_eq!(
+    Bf8Ref::from_parts(n, desc.seed, desc.seg_len / 2, desc.seg_count_len, fp).unwrap_err(),
+    Error::LengthMismatch
+  );
 }
 
 /// Prefix filters share the hash API: callers pass `ihash::hash64(prefix)`.

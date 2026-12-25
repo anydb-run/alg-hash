@@ -50,7 +50,7 @@ mod simd;
 pub use desc::{Desc, Probe};
 pub use error::{Error, Result};
 pub use fast_bloom::{
-  BLOCK_BYTES, DEFAULT_BITS_PER_KEY, FastBloom, FastLocalBloom, FastLocalBloomBuilder,
+  BLOCK_BITS, BLOCK_BYTES, DEFAULT_BITS_PER_KEY, FastBloom, FastLocalBloom, FastLocalBloomBuilder,
   FastLocalBloomRef, LocalDesc, LocalProbe, MAX_BLOCK_N, PROBE_N, test_block,
 };
 pub use filter::{Bf8, Bf8Ref, Bf16, Bf16Ref, Filter, Fingerprint, Ref};

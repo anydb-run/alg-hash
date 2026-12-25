@@ -226,8 +226,14 @@ fn wire_reject_corrupted() {
 
   // Truncated at every prefix length.
   for cut in 0..wire.len() {
-    assert!(BurrMap::from_bytes(&wire[..cut]).is_err());
-    assert!(BurrMapRef::from_bytes(&wire[..cut]).is_err());
+    assert!(matches!(
+      BurrMap::from_bytes(&wire[..cut]),
+      Err(Error::Truncated | Error::InvalidFormat)
+    ));
+    assert!(matches!(
+      BurrMapRef::from_bytes(&wire[..cut]),
+      Err(Error::Truncated | Error::InvalidFormat)
+    ));
   }
 
   // Bad magic.

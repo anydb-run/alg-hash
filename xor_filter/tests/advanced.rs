@@ -2,8 +2,8 @@ mod common;
 
 use common::{fpr, make_hash_li};
 use xor_filter::{
-  Bf8, FastBloom, FastLocalBloom, FastLocalBloomRef, LocalDesc, MAX_BLOCK_N, RangeDigest, Ribbon,
-  RibbonRef, Scratch, push_prefix_hash,
+  Bf8, Error, FastBloom, FastLocalBloom, FastLocalBloomRef, LocalDesc, MAX_BLOCK_N, RangeDigest,
+  Ribbon, RibbonRef, Scratch, push_prefix_hash,
 };
 
 #[test]
@@ -202,7 +202,7 @@ fn range_digest_handles_empty_key_and_empty_digest() {
 
 #[test]
 fn local_desc_rejects_block_n_overflow() {
-  assert!(LocalDesc::new(0, MAX_BLOCK_N + 1, 64).is_err());
+  assert_eq!(LocalDesc::new(0, MAX_BLOCK_N + 1, 64), Err(Error::InvalidLayout));
 }
 
 #[test]
@@ -230,7 +230,10 @@ fn fast_bloom_and_ribbon_batch_and_empty_ribbon_ref() {
   let mut r_empty_out = [true; 4];
   empty_ribbon.contains_batch(&[1, 2], &mut r_empty_out);
   assert_eq!(r_empty_out, [false, false, true, true]);
-  assert!(RibbonRef::from_parts(0, 0, 7, &[1]).is_err());
+  assert_eq!(
+    RibbonRef::from_parts(0, 0, 7, &[1]).unwrap_err(),
+    Error::LengthMismatch
+  );
 
   let mut scratch = Scratch::new();
   let key_li: Vec<[u8; 8]> = hash_li.iter().map(|h| h.to_le_bytes()).collect();
