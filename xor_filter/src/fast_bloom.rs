@@ -12,7 +12,6 @@
 use alloc::{
   alloc::{Layout, alloc_zeroed, dealloc, handle_alloc_error},
   boxed::Box,
-  vec::Vec,
 };
 use core::{
   fmt,
@@ -304,29 +303,28 @@ impl FastLocalBloom {
     Self::build(hash_li, bits_per_key)
   }
 
-  /// Builds a filter from arbitrary hashes, sorting and deduplicating a copy.
+  /// Single-pass build from arbitrary hashes at the default space budget.
   pub fn try_from_hashes(hash_li: impl AsRef<[u64]>) -> Result<Self> {
     Self::try_from_hashes_with_bits(hash_li, DEFAULT_BITS_PER_KEY)
   }
 
-  /// Builds a filter from arbitrary hashes at a chosen space budget.
+  /// Single-pass build from arbitrary hashes at a chosen space budget.
   pub fn try_from_hashes_with_bits(hash_li: impl AsRef<[u64]>, bits_per_key: u8) -> Result<Self> {
-    let mut buf: Vec<u64> = Vec::with_capacity(hash_li.as_ref().len());
-    buf.extend_from_slice(hash_li.as_ref());
-    buf.sort_unstable();
-    buf.dedup();
-    Self::build(&buf, bits_per_key)
+    Self::build(hash_li.as_ref(), bits_per_key)
   }
 
-  /// Builds a filter from byte keys, hashing each with `ihash::hash64`.
+  /// Streaming single-pass build from byte keys, hashing each with `ihash::hash64`.
   pub fn from_keys<K: AsRef<[u8]>>(key_li: &[K]) -> Result<Self> {
-    let mut hash_li: Vec<u64> = key_li
-      .iter()
-      .map(|key| ihash::hash64(key.as_ref()))
-      .collect();
-    hash_li.sort_unstable();
-    hash_li.dedup();
-    Self::build(&hash_li, DEFAULT_BITS_PER_KEY)
+    let block_n = Self::block_cnt_for(key_li.len(), DEFAULT_BITS_PER_KEY)?;
+    let mut data = AlignedBlock::try_zeroed(block_n as usize * BLOCK_BYTES)?;
+    let desc = LocalDesc {
+      seed: MIX_SEED,
+      block_n,
+    };
+    for key in key_li {
+      set_probe_bits(&mut data, desc.probe(ihash::hash64(key.as_ref())));
+    }
+    Ok(Self { desc, data })
   }
 
   /// Single-pass build from unordered hashes. Duplicates are harmless: they
@@ -494,31 +492,13 @@ const MIX_SEED: u64 = 0x51_7c_c1_b7_27_22_0a_95;
 
 /// Tests all eight probe bits inside one 64 B block.
 ///
-/// A caller-owned block shorter than [`BLOCK_BYTES`] is treated as a hit (the
-/// conservative answer that cannot turn into a false negative), while any
-/// out-of-range bit ordinal (`>= BLOCK_BITS`) is rejected cleanly.
-/// Fast internal path when `block` is already 64 bytes and every bit in `bit_li` is `< BLOCK_BITS`.
+/// Any out-of-range bit ordinal (`>= BLOCK_BITS`) is rejected cleanly.
 #[inline(always)]
-fn test_block_checked(block: &[u8; BLOCK_BYTES], bit_li: &[u32; PROBE_N]) -> bool {
-  let level = simd_level();
-  if level.is_fallback() {
-    return test_block_portable(block, bit_li);
-  }
-  dispatch!(level, simd => test_block_simd(simd, block, bit_li))
-}
-
-#[inline(always)]
-pub fn test_block(block: &[u8], bit_li: &[u32; PROBE_N]) -> bool {
-  let Some(slice) = block.get(..BLOCK_BYTES) else {
-    return true;
-  };
+pub fn test_block(block: &[u8; BLOCK_BYTES], bit_li: &[u32; PROBE_N]) -> bool {
   if bit_li.iter().any(|&bit| bit >= BLOCK_BITS) {
     return false;
   }
-  let Ok(arr) = <&[u8; BLOCK_BYTES]>::try_from(slice) else {
-    return true;
-  };
-  test_block_checked(arr, bit_li)
+  test_block_checked(block, bit_li)
 }
 
 #[inline(always)]
@@ -623,116 +603,12 @@ fn test_gathered_simd<S: Simd>(
   (gathered & mask).simd_eq(mask).all_true()
 }
 
-/// Owned filter whose key count is tracked explicitly, matching the
-/// `Filter<T>` API shape of the Binary Fuse filters.
-#[derive(Debug, Clone)]
-pub struct FastBloom {
-  filter: FastLocalBloom,
-  n: u32,
-}
-
-impl FastBloom {
-  /// Builds from distinct, strictly increasing hashes.
-  pub fn from_sorted_hashes(hash_li: &[u64]) -> Result<Self> {
-    Ok(Self {
-      filter: FastLocalBloom::from_sorted_hashes(hash_li)?,
-      n: u32::try_from(hash_li.len()).map_err(|_| Error::TooLarge)?,
-    })
+/// Fast internal path when `block` is already 64 bytes and every bit in `bit_li` is `< BLOCK_BITS`.
+#[inline(always)]
+fn test_block_checked(block: &[u8; BLOCK_BYTES], bit_li: &[u32; PROBE_N]) -> bool {
+  let level = simd_level();
+  if level.is_fallback() {
+    return test_block_portable(block, bit_li);
   }
-
-  /// Builds from arbitrary hashes.
-  pub fn try_from_hashes(hash_li: impl AsRef<[u64]>) -> Result<Self> {
-    let mut buf: Vec<u64> = Vec::with_capacity(hash_li.as_ref().len());
-    buf.extend_from_slice(hash_li.as_ref());
-    buf.sort_unstable();
-    buf.dedup();
-    let n = u32::try_from(buf.len()).map_err(|_| Error::TooLarge)?;
-    Ok(Self {
-      filter: FastLocalBloom::from_sorted_hashes(&buf)?,
-      n,
-    })
-  }
-
-  /// Builds from byte keys.
-  pub fn from_keys<K: AsRef<[u8]>>(key_li: &[K]) -> Result<Self> {
-    let mut hash_li: Vec<u64> = key_li
-      .iter()
-      .map(|key| ihash::hash64(key.as_ref()))
-      .collect();
-    hash_li.sort_unstable();
-    hash_li.dedup();
-    let n = u32::try_from(hash_li.len()).map_err(|_| Error::TooLarge)?;
-    Ok(Self {
-      filter: FastLocalBloom::from_sorted_hashes(&hash_li)?,
-      n,
-    })
-  }
-
-  /// Single-pass build from unordered hashes, for callers that already hold
-  /// distinct key hashes and want to skip the sort.
-  pub fn from_hashes(hash_li: &[u64]) -> Result<Self> {
-    Self::from_hashes_with_bit_n(hash_li, DEFAULT_BITS_PER_KEY)
-  }
-
-  /// Single-pass build from unordered hashes at a chosen bits-per-key budget.
-  pub fn from_hashes_with_bit_n(hash_li: &[u64], bit_per_key: u8) -> Result<Self> {
-    Ok(Self {
-      filter: FastLocalBloom::from_hashes_with_bits(hash_li, bit_per_key)?,
-      n: u32::try_from(hash_li.len()).map_err(|_| Error::TooLarge)?,
-    })
-  }
-
-  /// Descriptor of the filter.
-  #[inline(always)]
-  pub fn desc(&self) -> LocalDesc {
-    self.filter.desc()
-  }
-
-  /// Raw filter bytes.
-  #[inline(always)]
-  pub fn as_bytes(&self) -> &[u8] {
-    self.filter.as_bytes()
-  }
-
-  /// Number of inserted hashes.
-  #[inline(always)]
-  pub fn len(&self) -> usize {
-    self.n as usize
-  }
-
-  /// True when no hash was inserted.
-  #[inline(always)]
-  pub fn is_empty(&self) -> bool {
-    self.n == 0
-  }
-
-  /// Returns whether `hash` is probably present.
-  #[inline(always)]
-  pub fn contains(&self, hash: u64) -> bool {
-    self.filter.contains(hash)
-  }
-
-  /// Returns whether `key` is probably present.
-  #[inline(always)]
-  pub fn contains_key(&self, key: &[u8]) -> bool {
-    self.filter.contains_key(key)
-  }
-
-  /// Batch query over pre-hashed values; writes results to the common prefix of `hash_li` and `out`.
-  #[inline]
-  pub fn contains_batch(&self, hash_li: &[u64], out: &mut [bool]) {
-    self.filter.contains_batch(hash_li, out);
-  }
-
-  /// Fingerprint bits per inserted hash.
-  #[inline]
-  pub fn bits_per_key(&self) -> f64 {
-    self.filter.bits_per_key(self.n as usize)
-  }
-
-  /// Borrows the filter.
-  #[inline(always)]
-  pub fn as_ref(&self) -> FastLocalBloomRef<'_> {
-    self.filter.as_ref()
-  }
+  dispatch!(level, simd => test_block_simd(simd, block, bit_li))
 }

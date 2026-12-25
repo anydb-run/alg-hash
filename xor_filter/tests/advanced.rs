@@ -2,8 +2,8 @@ mod common;
 
 use common::{fpr, make_hash_li};
 use xor_filter::{
-  Bf8, Error, FastBloom, FastLocalBloom, FastLocalBloomRef, LocalDesc, MAX_BLOCK_N, RangeDigest,
-  Ribbon, RibbonRef, Scratch, push_prefix_hash,
+  Bf8, Error, FastLocalBloom, FastLocalBloomRef, LocalDesc, MAX_BLOCK_N, RangeDigest, Ribbon,
+  RibbonRef, Scratch, push_prefix_hash,
 };
 
 #[test]
@@ -20,15 +20,12 @@ fn fast_bloom_has_no_false_negatives() {
 #[test]
 fn fast_bloom_false_positive_rate_and_bits() {
   let key_li = make_hash_li(100_000, 11);
-  let filter = FastBloom::try_from_hashes(&key_li).unwrap();
+  let filter = FastLocalBloom::try_from_hashes(&key_li).unwrap();
   let probe_li = make_hash_li(100_000, 99_991);
   let (rate, _) = fpr(&|h| filter.contains(h), &key_li, &probe_li);
   assert!(rate < 0.02, "fast bloom fpr {rate}");
-  assert!(
-    filter.bits_per_key() < 10.5,
-    "fast bloom bits/key {}",
-    filter.bits_per_key()
-  );
+  let bpk = filter.bits_per_key(key_li.len());
+  assert!(bpk < 10.5, "fast bloom bits/key {bpk}");
   assert_eq!(filter.as_bytes().len(), filter.desc().block_n as usize * 64);
 }
 
@@ -222,11 +219,14 @@ fn fast_bloom_and_ribbon_batch_and_empty_ribbon_ref() {
   bloom.contains_batch(&probe_li, &mut b_out);
   bloom_ref.contains_batch(&probe_li, &mut b_ref_out);
   assert_eq!(b_out, b_ref_out);
+  let key_li_bytes: Vec<[u8; 8]> = hash_li.iter().map(|h| h.to_le_bytes()).collect();
+  let fb = FastLocalBloom::from_keys(&key_li_bytes).unwrap();
   let mut fb_out = [false; 500];
-  let fb =
-    FastBloom::from_keys(&hash_li.iter().map(|h| h.to_le_bytes()).collect::<Vec<_>>()).unwrap();
   fb.contains_batch(&probe_li, &mut fb_out);
   assert_eq!(fb_out.len(), 500);
+  for k in &key_li_bytes {
+    assert!(fb.contains_key(k));
+  }
 
   let empty_ribbon = RibbonRef::from_parts(0, 0, 7, &[]).unwrap();
   assert!(!empty_ribbon.contains(42));
@@ -494,4 +494,57 @@ fn fast_local_bloom_and_ribbon_from_parts_round_trip() {
     Ribbon::from_parts(rdesc.seed, rdesc.slot_n, rdesc.bits, vec![0u8; 3].into()),
     Err(Error::LengthMismatch)
   ));
+}
+
+#[test]
+fn streaming_fast_local_bloom_and_truncated_ref_contract() {
+  use xor_filter::{BLOCK_BYTES, DEFAULT_BITS_PER_KEY, FastLocalBloomBuilder};
+
+  let unique = make_hash_li(512, 4_242);
+  let mut shuffled_dups = unique.clone();
+  shuffled_dups.reverse();
+  shuffled_dups.extend_from_slice(&unique[..128]);
+
+  let via_try = FastLocalBloom::try_from_hashes(&shuffled_dups).unwrap();
+  let via_try_bits =
+    FastLocalBloom::try_from_hashes_with_bits(&shuffled_dups, DEFAULT_BITS_PER_KEY).unwrap();
+  let via_stream = FastLocalBloom::from_hashes(&shuffled_dups).unwrap();
+  let mut builder = FastLocalBloomBuilder::with_key_count(shuffled_dups.len()).unwrap();
+  for &h in &shuffled_dups {
+    builder.push_hash(h);
+  }
+  let via_builder = builder.finish().unwrap();
+
+  assert_eq!(via_try.desc(), via_stream.desc());
+  assert_eq!(via_try.as_bytes(), via_stream.as_bytes());
+  assert_eq!(via_try_bits.as_bytes(), via_stream.as_bytes());
+  assert_eq!(via_builder.as_bytes(), via_stream.as_bytes());
+
+  let probe_li = make_hash_li(2_000, 88_888);
+  for &h in &unique {
+    assert!(via_try.contains(h));
+    assert!(bloom_scalar_ref(via_try.desc(), via_try.as_bytes(), h));
+  }
+  let (rate, _) = fpr(&|h| via_try.contains(h), &unique, &probe_li);
+  assert!(rate < 0.02, "streaming bloom fpr {rate}");
+
+  // `from_keys` streams unsorted/duplicate byte keys without sorting or false negatives.
+  let mut key_li: Vec<[u8; 8]> = unique.iter().rev().map(|h| h.to_le_bytes()).collect();
+  key_li.extend_from_within(..64);
+  let by_keys = FastLocalBloom::from_keys(&key_li).unwrap();
+  for k in &key_li {
+    assert!(by_keys.contains_key(k));
+    assert!(bloom_scalar_ref(
+      by_keys.desc(),
+      by_keys.as_bytes(),
+      ihash::hash64(k)
+    ));
+  }
+
+  // Truncated slices must never enter `FastLocalBloomRef` as a silent hit.
+  let truncated = [0u8; BLOCK_BYTES - 1];
+  assert_eq!(
+    FastLocalBloomRef::from_parts(by_keys.desc().seed, 1, &truncated).unwrap_err(),
+    Error::InvalidLayout
+  );
 }

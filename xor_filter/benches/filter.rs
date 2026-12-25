@@ -1,7 +1,7 @@
 use std::{hint::black_box, time::Duration};
 
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
-use xor_filter::{Bf8, Bf8Ref, Bf16, FastBloom, Ribbon};
+use xor_filter::{Bf8, Bf8Ref, Bf16, FastLocalBloom, Ribbon};
 use xorf::{BinaryFuse8, BinaryFuse16, Filter as XorfFilter};
 use xorfilter::{Fuse8, Fuse16, NoHash};
 
@@ -73,7 +73,7 @@ fn bench_build(c: &mut Criterion) {
       BenchmarkId::new("ikv_fast_bloom", n),
       &key_li,
       |b, hash_li| {
-        b.iter(|| black_box(FastBloom::try_from_hashes(black_box(hash_li)).unwrap()));
+        b.iter(|| black_box(FastLocalBloom::try_from_hashes(black_box(hash_li)).unwrap()));
       },
     );
     group.bench_with_input(BenchmarkId::new("ikv_ribbon", n), &key_li, |b, hash_li| {
@@ -133,7 +133,7 @@ fn bench_query(c: &mut Criterion) {
   probe_li.retain(|hash| key_li.binary_search(hash).is_err());
   let probe_byte_li = to_byte_key_li(&probe_li);
 
-  let flash = FastBloom::try_from_hashes(&key_li).unwrap();
+  let flash = FastLocalBloom::try_from_hashes(&key_li).unwrap();
   let ribbon = Ribbon::try_from_hashes(&key_li).unwrap();
   let ours = Bf8::from_sorted_hashes(&key_li).unwrap();
   let ours_desc = ours.desc();
@@ -166,7 +166,7 @@ fn bench_query(c: &mut Criterion) {
   println!(
     "bits/key bf8={:.2} fast_bloom={:.2} ribbon={:.2}",
     ours.bits_per_key(),
-    flash.bits_per_key(),
+    flash.bits_per_key(key_li.len()),
     ribbon.bits_per_key(),
   );
 

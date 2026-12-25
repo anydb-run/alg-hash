@@ -18,7 +18,7 @@ use core::cmp::Ordering;
 
 use crate::{
   Error, Result,
-  fast_bloom::{FastBloom, FastLocalBloomRef, LocalDesc},
+  fast_bloom::{FastLocalBloom, FastLocalBloomRef, LocalDesc},
 };
 
 /// Default longest prefix considered by a range digest.
@@ -83,7 +83,8 @@ pub fn push_prefix_hash_after(prev: Option<&[u8]>, key: &[u8], max_len: u8, out:
 /// Owned prefix-range digest.
 #[derive(Debug, Clone)]
 pub struct RangeDigest {
-  bloom: FastBloom,
+  bloom: FastLocalBloom,
+  n: u32,
   max_len: u8,
 }
 
@@ -100,8 +101,10 @@ impl RangeDigest {
     if max_len == 0 {
       return Err(Error::InvalidLayout);
     }
+    let n = u32::try_from(hash_li.len()).map_err(|_| Error::TooLarge)?;
     Ok(Self {
-      bloom: FastBloom::try_from_hashes(hash_li)?,
+      bloom: FastLocalBloom::try_from_hashes(hash_li)?,
+      n,
       max_len,
     })
   }
@@ -112,8 +115,10 @@ impl RangeDigest {
     if max_len == 0 {
       return Err(Error::InvalidLayout);
     }
+    let n = u32::try_from(hash_li.len()).map_err(|_| Error::TooLarge)?;
     Ok(Self {
-      bloom: FastBloom::from_hashes(hash_li)?,
+      bloom: FastLocalBloom::from_hashes(hash_li)?,
+      n,
       max_len,
     })
   }
@@ -152,22 +157,22 @@ impl RangeDigest {
     self.bloom.desc()
   }
 
-  /// Number of inserted distinct prefix hashes.
+  /// Number of inserted prefix hashes.
   #[inline(always)]
   pub fn len(&self) -> usize {
-    self.bloom.len()
+    self.n as usize
   }
 
   /// True when no prefix was inserted.
   #[inline(always)]
   pub fn is_empty(&self) -> bool {
-    self.bloom.is_empty()
+    self.n == 0
   }
 
   /// Whether some key may start with `prefix`.
   #[inline]
   pub fn contains_prefix(&self, prefix: &[u8]) -> bool {
-    if self.bloom.is_empty() {
+    if self.is_empty() {
       return false;
     }
     self.as_ref().contains_prefix(prefix)
@@ -176,7 +181,7 @@ impl RangeDigest {
   /// Whether `[lo, hi)` may hold a key.
   #[inline]
   pub fn may_have_range(&self, lo: &[u8], hi: &[u8]) -> bool {
-    if self.bloom.is_empty() {
+    if self.is_empty() {
       return false;
     }
     self.as_ref().may_have_range(lo, hi)
