@@ -202,7 +202,10 @@ fn range_digest_handles_empty_key_and_empty_digest() {
 
 #[test]
 fn local_desc_rejects_block_n_overflow() {
-  assert_eq!(LocalDesc::new(0, MAX_BLOCK_N + 1, 64), Err(Error::InvalidLayout));
+  assert_eq!(
+    LocalDesc::new(0, MAX_BLOCK_N + 1, 64),
+    Err(Error::InvalidLayout)
+  );
 }
 
 #[test]
