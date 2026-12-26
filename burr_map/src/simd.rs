@@ -4,16 +4,6 @@ use fearless_simd::{Bytes, Level, Select, Simd, SimdBase, u8x16, u8x32, u64x4};
 
 use crate::hash::mask_for_bits;
 
-const BIT_MASK_32: [u8; 32] = [
-  1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4, 8, 16, 32, 64, 128, 1, 2, 4,
-  8, 16, 32, 64, 128,
-];
-const SHUF_LO: [u8; 32] = [
-  0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3,
-];
-const SHUF_HI: [u8; 32] = [
-  4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7,
-];
 const SHUF16_0: [u8; 32] = [
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
 ];
@@ -62,7 +52,7 @@ pub(crate) fn dot_simd<S: Simd>(simd: S, data: &[u8], start: u32, bits: u8, coef
         .get(at..at + 64)
         .and_then(|s| <&[u8; 64]>::try_from(s).ok())
       {
-        return u64::from(dot8_simd(simd, win, coeff));
+        return u64::from(xor_filter::dot8_simd(simd, win, coeff));
       }
       u64::from(dot8_scalar(data, start, coeff))
     }
@@ -110,35 +100,6 @@ pub(crate) fn dot_scalar(data: &[u8], start: u32, bits: u8, coeff: u64) -> u64 {
     64 => dot64_scalar(data, start, coeff),
     _ => dot_packed_scalar(data, start, bits, coeff),
   }
-}
-
-/// Evaluates a 64-byte `bits == 8` band window with zero branches and zero `unsafe`.
-#[inline(always)]
-fn dot8_simd<S: Simd>(simd: S, win: &[u8; 64], coeff: u64) -> u8 {
-  let cb = coeff.to_le_bytes();
-  let c16 = u8x16::load_array(
-    simd,
-    [
-      cb[0], cb[1], cb[2], cb[3], cb[4], cb[5], cb[6], cb[7], 0, 0, 0, 0, 0, 0, 0, 0,
-    ],
-  );
-  let c_dup = u8x32::block_splat(c16);
-  let bit_mask = u8x32::load_array_ref(simd, &BIT_MASK_32);
-  let zero = u8x32::splat(simd, 0);
-  let m_lo = (c_dup.swizzle_dyn_within_blocks(u8x32::load_array_ref(simd, &SHUF_LO)) & bit_mask)
-    .simd_eq(bit_mask);
-  let m_hi = (c_dup.swizzle_dyn_within_blocks(u8x32::load_array_ref(simd, &SHUF_HI)) & bit_mask)
-    .simd_eq(bit_mask);
-  let (chunk_li, _) = win.as_chunks::<32>();
-  let v_lo = u8x32::load_array_ref(simd, &chunk_li[0]);
-  let v_hi = u8x32::load_array_ref(simd, &chunk_li[1]);
-  let acc = m_lo.select(v_lo, zero) ^ m_hi.select(v_hi, zero);
-  let [a, b, c, d] = u64x4::from_bytes(acc).to_array();
-  let mut x = a ^ b ^ c ^ d;
-  x ^= x >> 32;
-  x ^= x >> 16;
-  x ^= x >> 8;
-  x as u8
 }
 
 /// Evaluates a 128-byte `bits == 16` band window with zero branches and zero `unsafe`.

@@ -501,8 +501,9 @@ impl Ribbon {
 }
 
 /// Evaluates a 64-byte `bits == 8` band window with zero branches and zero `unsafe`.
+#[doc(hidden)]
 #[inline(always)]
-fn dot8_simd<S: Simd>(simd: S, win: &[u8; 64], coeff: u64) -> u8 {
+pub fn dot8_simd<S: Simd>(simd: S, win: &[u8; 64], coeff: u64) -> u8 {
   let cb = coeff.to_le_bytes();
   let c16 = u8x16::load_array(
     simd,

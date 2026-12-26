@@ -57,5 +57,7 @@ pub use filter::{Bf8, Bf8Ref, Bf16, Bf16Ref, Filter, Fingerprint, Ref};
 pub use range::{
   DEFAULT_MAX_LEN, RangeDigest, RangeDigestRef, push_prefix_hash, push_prefix_hash_after,
 };
+#[doc(hidden)]
+pub use ribbon::dot8_simd;
 pub use ribbon::{BAND_BITS, DEFAULT_RESULT_BITS, Ribbon, RibbonDesc, RibbonProbe, RibbonRef};
 pub use scratch::Scratch;
