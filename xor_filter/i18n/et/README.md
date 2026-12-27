@@ -30,6 +30,18 @@ Ei sõltu `std`-st, kasutab ainult `alloc`-i. Filter on iseendalt mitteiseseisev
 
 <!-- BENCH:END -->
 
+### Platvormideüleste vektorkiirenduse võrdlus
+
+Apple M2 Max-il tehtud mõõtmised `cargo +nightly bench -p xor_filter --bench simd` abil (262144 võtit, 100 000 päringut; kõik vektor- ja skaalateede tulemused on täiesti identsed):
+
+- `FastLocalBloom` tabamus: skaalaline 197.35 M päringut/s, vektorpõhine 368.69 M päringut/s, partii 405.07 M päringut/s
+- `FastLocalBloom` ebatäbamus: skaalaline 72.76 M päringut/s, vektorpõhine 379.43 M päringut/s, partii 429.46 M päringut/s
+- `Ribbon` 7 bitti tabamus: skaalaline 22.09 M päringut/s, vektorpõhine 93.79 M päringut/s, partii 110.89 M päringut/s
+- `Ribbon` 7 bitti ebatäbamus: skaalaline 22.57 M päringut/s, vektorpõhine 93.92 M päringut/s, partii 112.53 M päringut/s
+- `Ribbon` 8 bitti tabamus: skaalaline 26.56 M päringut/s, vektorpõhine 175.78 M päringut/s, partii 247.82 M päringut/s
+- `Ribbon` 8 bitti ebatäbamus: skaalaline 26.70 M päringut/s, vektorpõhine 175.50 M päringut/s, partii 253.93 M päringut/s
+- `Bf8` partiiotsing: tabamus 1046.87 M päringut/s, ebatäbamus 982.24 M päringut/s
+
 "Eelehahšitud" tähendab, et sisend on juba `ihash::hash64`-i `u64`; filter teeb ainult ühe seedi järgi bitide pööramise ega arvuta täis hahši. `xorf`-i ja `xorfilter-rs`-iga võrdlemisel vaadake seda rida — kõigist kolmest mõõdetakse ainult filterit ennast. „ihash key" hõlmab iga võtme hahšimiskulud ja esindab lõpptulemuslikku aega esialgsetest võtmte bittidest filterini.
 
 Päringuteel on iga võtme kohta fikseeritult 3 sõrme lugemist, 3 XOR-i ja 1 võrdlus, harueta. 4-tee partiidpäring paigutab 12 lugemist vahelduvalt; väikese partitsiooni puhul L1-s on see umbes 10 % kiirem kui järjepidev päring.
@@ -91,6 +103,7 @@ Sama võti peab kirjutamisel ja päringul kasutama sama hahšifunktsiooni. Võtm
 - `Bf8::from_sorted_hashes(&hashes)`: nõuab rangelt kasvavat järjekorda, säästaks sorteerimise ja kopeerimise, sobiv olukorras, kus SST ehitusfaasis on hahsed juba järjestatud.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: taastab kutsuja omaduses olevatest deskriptorist ja sõrmedest owned filteri. Kutsuja peab esmalt kontrollima välist crc32-d ja pikkust.
 - `Scratch::with_capacity(key_n)` reserveerib taaskasutatava vaheala. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` kasutavad sama vaheala, vältides korduvat peeling maatriksi eraldamist partitsiooni kaupa. Vaheala ei seerita; puhas ehitusmaatriks u 26 B/võti, hahsibuforiga u 34 B/võti.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (või `with_key_count_and_bits`): voogedastusega ühe läbiminekuga koostamiseks mõeldud 64-baidise joondusega blokkpõhine Bloomi sõeluri koostaja; `push_hash` seadib bitti otse ega talleta kogu hashide massiivi vahemällu, `finish()` tagastab tühise sisendi korral `None` ning jaotatavate baitide arvu saab eelnevalt hinnata funktsiooniga `byte_len_for_keys`.
 
 ### Päring
 
@@ -147,4 +160,4 @@ Binary Fuse ehitus võib äärmuslikel sisenditel ebaõnnestuda, tagastades `Err
 
 Sõrmede sisu rikkenet ei saa paigutuse kontrolliga avada. Lugeja peab esmalt kontrollima välist crc32-d enne `Ref::from_parts` kutset; kontrolli äraarutamine võib olemasoleva võtme valesti puuduhaavaks märgata. Paigutuse mittesobivus tagastab `Error::InvalidLayout` või `Error::LengthMismatch`.
 
-Rakendus sõltub [libm](https://crates.io/crates/libm)-ist, [thiserror](https://crates.io/crates/thiserror)-ist ja [ihash](https://crates.io/crates/ihash)-ist, kõik `no_std`-iga ühilduvad.
+Implementatsioon sõltub teegidest [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) ja [ihash](https://crates.io/crates/ihash); kõiki neist saab kasutada ka `no_std` keskkonnas. Kui `std` funktsionaalsus on lubatud, aktiveerivad `FastLocalBloom`, `FastBloom` ja `Ribbon` automaatselt platvormideülese vektorkiirenduse `fearless_simd` kaudu; selle puudumisel lülitutakse skaalalisele implementatsioonile.

@@ -11,13 +11,13 @@ Bendrosios nekriptografinės maišos funkcijos dažnai susiduria su dviejų tip�
 
 `ihash` siūlo 32 / 64 / 128 / 256 bitų prefikso suderinamumo santraukas, savavališko ilgio srautinį raktų srautą ir 8 baitų maišos lentelės būseną.
 
-Išvedimas bitas po bito atitinka tarp `x86_64`, `x86`, `aarch64`, įmontuotos skaliarinės T-lentelės atsargos ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ir gryno CPU programinės vektorinės ([fearless_simd](https://docs.rs/fearless_simd)); palaikomas `#![no_std]` ir C ABI eksportas.
+Rezultatai, generuojami naudojant `x86_64`, `x86`, `aarch64`, integruotą skaliarinę T lentelės atsarginę galimybę ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) bei gryną CPU programinį vektorinį sprendimą ([fearless_simd](https://docs.rs/fearless_simd)), sutampa bitas į bitą; palaikoma `#![no_std]` ir C ABI eksportavimas.
 
 ${ ./bench/overview.md }
 
 ## Naudojimas
 
-Visas pavyzdžio kodas žr. [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), paleidimo komanda:
+Visą pavyzdžio kodą rasite faile [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs). Paleidimo komanda:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Kodėl tai būtina įjungti?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; įjungus `std`, įgyvendinta `std::io::Read`
 - `IHasher`: `new()`, `finish_u128()`, įgyvendina `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (`std` – atskira atsitiktinė sėkla kiekvienai gijai, `no_std` – sėkla `0` atsargy)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (pateikiamos įjunkus `std`, palaiko `new()` ir `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (įjungus `std` teikiami remiantis `hashbrown`, palaikomi `new()` ir `with_capacity(cap)`)
 
 ### Aiškios sėklos modulis
 
@@ -127,7 +127,7 @@ Duodant fiksuotą `u64` sėklą, kviečiama atitinkama funkcija `ihash::seed`:
 ### Grynos programinės įrangos atsarginis variantas ir C sąsaja
 
 - `ihash::cpu` (reikalinga savybė `cpu`): veidrodinis šakninio modulo visų funkcijų, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (reikalinga `std`, bendrasi šakninio modulo `HashMapExt` / `HashSetExt`) ir `cpu::seed` posubmodulių kopija, o laisvoms funkcijoms, `Stream`, `IHasher`, `IBuildHasher` ir su sėkla konstruojamoms kolekcijoms teikia nurodyto `fearless_simd::Level` `*_with_level`, `with_level` ir `from_root_with_level` įėjimus.
-- `ihash::c` (reikalinga savybė `c`): eksportuoja C ABI simbolius, atitinkančius antraštinio failo [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` ir atitinkami `*_seed` įėjimai); statinę biblioteką galima sukompiliuoti įvykdykus `cargo rustc -p ihash --release --features c --crate-type staticlib`.
+- `ihash::c` (reikalinga funkcija `c`): eksportuoja C ABI simbolius, atitinkančius galinį failą [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` ir atitinkamus `*_seed` įėjimus). Statinei bibliotekai sukurti galima paleisti `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Funkcijų jungikliai
 
@@ -247,12 +247,12 @@ Kompiliavimo metu visi ratų konstantos ir 16 kanalų pradiniai raktai generuoja
 
 - Dvireikšmė AES integracija: kompiliavimo metu `AesMode` atskiria `PreXor` (`aarch64` natūrali `aese + aesmc` makro integracija ir skaliarinė T-lentelė) nuo `PostXor` (`x86` / `x86_64` natūrali `aesenc` / `aesenclast`) XOR integracijos tvarkos; karštame cikle jokių papildomų XOR instrukcijų.
 - Statinis inline ir vykdomojo laiko išsiuntimas: `std` išsiunčiama pagal poreikį į `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` arba skaliarinę T-lentelę; `x86` / `x86_64` kompiliavimo metu įjunkus `+aes,+sse2`, `0..=128 B` tiesiogiai integruojama, `> 128 B` vis tiek automatiškai atnaujinama per vykdomojo laiko aptikimą į platesnį galinį tašką.
-- Grynai programinės įrangos vektorius ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` naudoja 64 baitų lygiuotą 4×1 KiB skaliarinę T lentelę ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` naudoja 4 / 8 krypčių juostinį blokavimą, `> 2048 B` – 32 grupių dvigubų juostų partijomis 4 grupių 64B būsenos pjūviai vietoje rotuojami ir 16 krypčių būsena stumiama į priekį, kad būtų išvengta registrų išsiliejimo; `>= 64 B` srautinė išvestis naudoja 4 blokų lygiagretų 3 ratų SIMD CTR; [fearless_simd](https://docs.rs/fearless_simd) pagrindu iškvietimai paskirstomi be jokių su platforma susijusių sąlyginio kompiliavimo šakų: plačiųjų baitų lentelės paieškos posistemis (NEON `TBL4`, AVX-512, WASM) naudoja visos lentelės S-box, AVX2 / SSE4.2 naudoja `GF((2^4)^2)` sudėtinio lauko bokšto tipo lentelės paiešką, nesant techninės įrangos baitų maišymo automatiškai grįžtama prie skaliarinės T lentelės, rezultatai sutampa po bitą.
+- Grynieji programiniai vektoriai ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): esant `<= 128 B` taikoma 64 baitų sulygiuota 4×1 KiB skaliarinė T lentelė ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); esant `129..=2048 B` taikomi 4 / 8 kelių juostiniai blokai; esant `> 2048 B` kiekvienoje 32 grupių partijoje dvi juostos po 4 grupes po 64 B būsenos supjaustomos ir vietoje cikliškas judinamos, kad 16 kelių būsenos pašalintų registrų perpildymą; esant `>= 64 B` srauto išvestis vykdoma 4 lygiagrečiais blokais per 3 SIMD CTR ciklus; remiantis [fearless_simd](https://docs.rs/fearless_simd) dispanavimas be platformos sąlyginių kompiliavimo žymų – plataus baito lentelių paieškos galinės dalys (NEON `TBL4`, AVX-512, WASM) naudoja visas S-box lentelės, AVX2 / SSE4.2 naudoja `GF((2^4)^2)` sudėtinio lauko piramidinę lentelių paiešką; nesant aparatinio baitų persidėjimo automatiškai grįžtama prie skaliarinių T lentelių, rezultatai sutampa bitas į bitą.
 
 ### Hash lentelės būsena ir sėklų izoliacija
 
 `IHasher` srautinę būseną suspaudžia į vieną 8 baigčių `u64`: fiksuoto ilgio skaitmenys ir `0..=64 B` kirsčių rašymai eina per 64×64→128-bitų sulenktos daugybos greitąjį kelią, `> 64 B` kirsčių rašymai grįžta į pagrindinį AES 64-bitų kelią (128-bitų išvedimas `finish_u128` būsenai dar kartą atlieka sulenktą daugybą, kad sugeneruotų aukščius 64 bitus).
 
-Įjunkus `std`, `IBuildHasher::default()` iš gijos `RandomState` inicializuoto sėklos lauko atlieka be užrakto auksinio santykio žingsniavimą ir sulenkia, kad išvestų kiekvienos lentelės nepriklausomą sėklą, išlaikydama 8 baigčių būsenos dydį ir atsparumą tarp raktų / tarp lentelių hash potapiams (palyginimo testas – [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Įjungus `std`, `IBuildHasher::default()` iš kiekvieno gijos vietinio `RandomState` sėklų lizdo be užraktų atlieka auksinio santykio žingsnį ir išvedžioja kiekvienai lentelei savitą sėklą, taip išlaikydamas 8 baitų būsenos dydį ir apsaugodamas nuo tarp raktų bei tarp lentelių plintančios maišos potvynio (palyginamasis testas pateiktas [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

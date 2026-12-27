@@ -11,13 +11,13 @@ Ang mga general-purpose non-cryptographic hash ay kadalasang nahaharap sa dalawa
 
 Nagbibigay ang `ihash` ng 32 / 64 / 128 / 256-bit na prefix-consistent digest, streaming keystream na anumang haba, at 8-byte na estado ng hash table.
 
-Bit-identical ang output sa pagitan ng `x86_64`, `x86`, `aarch64`, built-in scalar T-table fallback ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) at pure CPU software vector ([fearless_simd](https://docs.rs/fearless_simd)), na sumusuporta sa `#![no_std]` at C ABI export.
+Ang output ay bit-exact sa pagitan ng `x86_64`, `x86`, `aarch64`, built-in scalar T-table fallback ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)), at purong CPU software vector ([fearless_simd](https://docs.rs/fearless_simd)). Sinusuportahan nito ang `#![no_std]` at C ABI export.
 
 ${ ./bench/overview.md }
 
 ## Paggamit
 
-Tingnan ang kumpletong sample code sa [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); patakbuhin ang command:
+Ang kumpletong sample code ay nasa [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); ang command para patakbuhin ay:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Bakit kailangan i-enable?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; kapag naka-enable ang `std`, ipinapatupad nito ang `std::io::Read`
 - `IHasher`: `new()`, `finish_u128()`, na nag-iimplement ng `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (per-thread na random na independent na seed sa `std`, fallback seed na `0` sa `no_std`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (na ibinigay kapag naka-enable ang `std`, sumusuporta sa `new()` at `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (kapag naka-enable ang `std`, ibinibigay ito batay sa `hashbrown`; sinusuportahan ang `new()` at `with_capacity(cap)`)
 
 ### Explicit Seed Module
 
@@ -127,7 +127,7 @@ Kapag naipasa ang fixed na `u64` seed, tatawagin ang korresponding na function s
 ### Pure Software Fallback at C Interface
 
 - `ihash::cpu` (kailangan ng feature `cpu`): nagsasalamin ng lahat ng function ng root module, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (kailangan ng `std`, ginagamit ang shared `HashMapExt` / `HashSetExt` ng root module) at `cpu::seed` submodule, at nagbibigay ng `*_with_level`, `with_level` at `from_root_with_level` entry point na may specified na `fearless_simd::Level` para sa free functions, `Stream`, `IHasher`, `IBuildHasher` at seeded collection constructors.
-- `ihash::c` (kailangan ng feature `c`): nag-e-export ng C ABI symbols na tugma sa header file [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` at korresponding na `*_seed` entry points), maaaring patawagin ang `cargo rustc -p ihash --release --features c --crate-type staticlib` para bumuo ng static library.
+- `ihash::c` (nangangailangan ng feature na `c`): nag-e-export ng mga C ABI symbol na tumutugma sa header file na [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream`, at ang kaukulang `*_seed` entry point). Maaaring mag-build ng static library gamit ang `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Feature Flags
 
@@ -247,12 +247,12 @@ Ang `hash_xof` at `Stream` ay gumagamit ng 32 bytes ng `hash256` output bilang r
 
 - Bi-semantic na AES fusion: sa compile-time, sa pamamagitan ng `AesMode` ay pinapanaguti ang `PreXor` (`aarch64` native `aese + aesmc` macro fusion at scalar T-table) at `PostXor` (`x86` / `x86_64` native `aesenc` / `aesenclast`) XOR fusion order, walang extra XOR instruction sa hot loop.
 - Static inlining at runtime dispatch: sa `std`, on-demand dispatch papuntang `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` o scalar T-table; `x86` / `x86_64` kapag naka-enable ng `+aes,+sse2` sa compile-time, ang `0..=128 B` ay direkta na inline, ang `> 128 B` ay runtime detection na auto-upgrade sa mas malawak na backend.
-- Pure software vector ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` ay gumagamit ng 64-byte aligned na 4×1 KiB scalar T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` ay gumagamit ng 4 / 8-lane na strip chunking; `> 2048 B` ay bawat batch ng 32 double-strip na nag-a-advance nang in-place ng 4 set ng 64B state slice upang ipagpatuloy ang 16-lane state at maiwasan ang register overflow; `>= 64 B` streaming output ay gumagamit ng 4-block parallel na 3-round SIMD CTR; nakabase sa [fearless_simd](https://docs.rs/fearless_simd) na zero platform conditional compilation dispatch, ang wide-byte lookup backend (NEON `TBL4`, AVX-512, WASM) ay gumagamit ng full-table S-box, ang AVX2 / SSE4.2 naman ay gumagamit ng `GF((2^4)^2)` composite field tower lookup; kung walang hardware byte shuffle, awtomatikong bumabalik sa scalar T-table, at ang resulta ay bit-exact na parehong.
+- Purong software vector ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): para sa `<= 128 B`, gumagamit ng 64-byte aligned na 4×1 KiB scalar T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); para sa `129..=2048 B`, 4/8-way striped chunking; para sa `> 2048 B`, sa bawat batch ng 32 grupo, in-place rotation ng 4 na 64B state slice gamit ang dual-stripe upang ipatuloy ang 16-way state at maiwasan ang register overflow; para sa `>= 64 B` streaming output, 4-block parallel na 3-round SIMD CTR. Batay sa [fearless_simd](https://docs.rs/fearless_simd), zero platform conditional compilation dispatch: ang wide-byte lookup table backend (NEON `TBL4`, AVX-512, WASM) ay gumagamit ng full-table S-box; ang AVX2/SSE4.2 ay gumagamit ng tower-style lookup sa composite field na `GF((2^4)^2)`; kapag walang hardware byte shuffle, awtomatikong babalik sa scalar T-table, at bit-exact ang resulta.
 
 ### Hash Table State at Seed Isolation
 
 Ang `IHasher` ay inihahambing ang stream state sa isang 8-byte na `u64`: ang fixed-length integer at `0..=64 B` slice write ay 64x64->128 bit folding multiplication fast path, ang `> 64 B` slice write ay fallback sa main AES 64-bit path (128-bit output na `finish_u128` ay isang pa-folding multiplication sa state para sa upper 64 bits).
 
-Kapag naka-enable ang `std`, ang `IBuildHasher::default()` ay mula sa thread-local na `RandomState`-initialized na seed slot ay lock-free golden ratio step at fold-derived na per-table independent seed, habang pinanatili ang 8-byte state size at pinipigilan ang cross-key/cross-table hash flood (control test sa [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Kapag naka-enable ang `std`, ang `IBuildHasher::default()` ay nagsasagawa ng lock-free golden-ratio stepping mula sa seed slot na in-initialize ng thread-local `RandomState`, at pagkatapos ay nagfa-fold upang magderiba ng hiwalay na seed para sa bawat table. Habang pinapanatili ang 8-byte state size, pinoprotektahan nito laban sa cross-key/cross-table hash flood (tingnan ang [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) para sa comparison test).
 
 ${ ./bench/detail.md }

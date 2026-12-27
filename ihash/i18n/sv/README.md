@@ -11,13 +11,13 @@ Generella icke-kryptografiska hashfunktioner möter ofta två typer av tekniska 
 
 `ihash` tillhandahåller 32 / 64 / 128 / 256-bitars prefixkonsistenta sammandrag, strömmande nyckelströmmar av valfri längd samt 8-byte hashtabellstillstånd.
 
-Utdata är bitvis identisk mellan `x86_64`, `x86`, `aarch64`, inbyggd skalär T-tabellfallback ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) och ren CPU-mjukvaruvectorisering ([fearless_simd](https://docs.rs/fearless_simd)); stöd för `#![no_std]` och C-ABI-export.
+Outputen är bitvis identisk mellan `x86_64`, `x86`, `aarch64`, den inbyggda skalära T-tabellreserven ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) och ren CPU-programvarubaserad vektorisering ([fearless_simd](https://docs.rs/fearless_simd)), och stöder `#![no_std]` samt C ABI-export.
 
 ${ ./bench/overview.md }
 
 ## Användning
 
-Kompletterande exempelkod finns i [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), körningskommando:
+Se den fullständiga exempelkoden i [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs). Körningskommando:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Varför ska det aktiveras?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, implementerar `std::io::Read` när `std` är aktiverat
 - `IHasher`: `new()`, `finish_u128()`, implementerar `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (per tråd slumpmässig oberoende seed under `std`, fallback-seed `0` under `no_std`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (tillgängliga med `std` aktiverat, stödjer `new()` och `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (tillhandahålls via `hashbrown` när `std` är aktiverat, med stöd för `new()` och `with_capacity(cap)`)
 
 ### Modul för explicit seed
 
@@ -127,7 +127,7 @@ När en fast `u64`-seed anges, anropa motsvarande funktioner under `ihash::seed`
 ### Ren programvarufallback och C-gränssnitt
 
 - `ihash::cpu` (kräver funktionen `cpu`): speglar samtliga rotmodulens funktioner, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (kräver `std`, delar rotmodulens `HashMapExt` / `HashSetExt`) samt `cpu::seed`-delmodulen; tillhandahåller `*_with_level`, `with_level` och `from_root_with_level`-ingångar med angiven `fearless_simd::Level` för fri funktioner, `Stream`, `IHasher`, `IBuildHasher` och seedade kollektionskonstruktorer.
-- `ihash::c` (kräver funktionen `c`): exporterar C-ABI-symboler som matchar huvudfilen [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` samt motsvarande `*_seed`-ingångar); bygg statisk bibliotek med `cargo rustc -p ihash --release --features c --crate-type staticlib`.
+- `ihash::c` (kräver funktionen `c`): exporterar C ABI-symboler som stämmer överens med huvudfilen [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` samt motsvarande `*_seed`-ingångspunkter). Kör `cargo rustc -p ihash --release --features c --crate-type staticlib` för att bygga ett statiskt bibliotek.
 
 ## Funktionsflaggor
 
@@ -247,12 +247,12 @@ Den 256-bitars övre halvan `hi` aktiveras vid behov via kompileringstidskonstan
 
 - Tvåsemantisk AES-fusion: vid kompilering skiljer `AesMode` mellan `PreXor` (`aarch64`-inbyggd `aese + aesmc` makrofusion och skalär T-tabell) och `PostXor` (`x86` / `x86_64`-inbyggda `aesenc` / `aesenclast`) XOR-fusionsordning, utan extra XOR-instruktioner i den heta loopen.
 - Statisk inlining och körtidsdispatch: med `std` dispatchas vid behov till `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` eller skalär T-tabell; när `x86` / `x86_64` kompileras med `+aes,+sse2` inlinas `0..=128 B` direkt, och `> 128 B` uppgraderas fortfarande automatiskt via körtidsdetektering till bredare backends.
-- Ren mjukvaruvektor ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` använder 64-byte-alignerad 4×1 KiB skalär T-tabell ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` använder 4/8-vägs strimlad blockning, `> 2048 B` avancerar 16-vägs tillstånd genom rotation på plats över 4 grupper av 64 B stora tillståndsskivor i satser om 32 grupper av dubbla strimmor för att eliminera register spills; `>= 64 B` strömmande utdata använder 4-blockig parallell 3-runds SIMD-CTR; med [fearless_simd](https://docs.rs/fearless_simd) sker dispatch utan plattformsbetingad villkorlig kompilering, bredbyte-tabellsökningsbackends (NEON `TBL4`, AVX-512, WASM) använder fulltabells-S-boxar, AVX2 / SSE4.2 använder tornbaserad tabellslagning i det sammansatta fältet `GF((2^4)^2)`, och när ingen hårdvaru-byte-shuffle finns faller de automatiskt tillbaka på skalär T-tabell; resultaten är bitvis identiska.
+- Ren programvarubaserad vektorisering ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` hanteras med 64-bytesjusterade 4×1 KiB skalära T-tabeller ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` hanteras med 4- eller 8-vägs bandinddelning; `> 2048 B` roterar 16 tillstånd in plats genom att per parti av 32 grupper med dubbla band rotera 4 uppsättningar av 64-byte-avsnitt för att eliminera registeröverspill; strömutmatning på `>= 64 B` körs som 4 parallella block i 3 SIMD CTR-varv; baserad på [fearless_simd](https://docs.rs/fearless_simd) med noll plattformsvillkorad kompilering för dispatch – backendar med tabellsökning för breda bytes (NEON `TBL4`, AVX-512, WASM) använder fullständiga S-box-tabeller, medan AVX2 / SSE4.2 använder tornliknande tabellsökning i den sammansatta domänen `GF((2^4)^2)`; vid avsaknad av hårdvaruunderstödd byteomkastning faller systemet automatiskt tillbaka på skalära T-tabeller, med bitvisa identiska resultat.
 
 ### Hashtabellstatus och seedisolering
 
 `IHasher` komprimerar strömstatus till en enskild 8-byte `u64`: skrivning av fastlängdstal och `0..=64 B`-skivor tar snabbsökvägen med 64×64->128-bitars fällningsmultiplikation, medan `> 64 B`-skrivningar återgår till den huvudsakliga 64-bitars AES-sökvägen (128-bitars utdata `finish_u128` utför en ytterligare fällningsmultiplikation på statusen för att generera de övre 64 bitarna).
 
-Med `std` aktiverat utför `IBuildHasher::default()` låsfria gyllene snitt-stegning från seed-platser initierade av trådlokal `RandomState` och härleder varje tabells oberoende seed via fällning, vilket motstår hash-flooding över nycklar/tabeller samtidigt som statusvolymen hålls på 8 byte (jämförelsetest finns i [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+När `std` är aktiverat hämtar `IBuildHasher::default()` från en trådlokal seed-plats initierad med `RandomState`, utför en låsfri stegning med det gyllene snittet och veckar ut oberoende seeds per tabell, vilket motstår hash-flodattacker över nycklar och tabeller samtidigt som tillståndets storlek bibehålls på 8 bytes (jämförande tester finns i [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

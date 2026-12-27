@@ -30,6 +30,18 @@ Bez zależności od `std`, wyłącznie `alloc`. Filtr nie jest samoopisujący: d
 
 <!-- BENCH:END -->
 
+### Porównanie przyspieszenia wektorowego na różnych platformach
+
+Testy przeprowadzono na Apple M2 Max za pomocą `cargo +nightly bench -p xor_filter --bench simd` (262144 klucze, 100 000 zapytań; wyniki wszystkich ścieżek wektorowych i skalarnych są całkowicie zgodne):
+
+- `FastLocalBloom` – trafienie: skalarne 197,35 M zapytań/s, wektorowe 368,69 M zapytań/s, wsadowe 405,07 M zapytań/s
+- `FastLocalBloom` – nietrafienie: skalarne 72,76 M zapytań/s, wektorowe 379,43 M zapytań/s, wsadowe 429,46 M zapytań/s
+- `Ribbon` – 7 bitów, trafienie: skalarne 22,09 M zapytań/s, wektorowe 93,79 M zapytań/s, wsadowe 110,89 M zapytań/s
+- `Ribbon` – 7 bitów, nietrafienie: skalarne 22,57 M zapytań/s, wektorowe 93,92 M zapytań/s, wsadowe 112,53 M zapytań/s
+- `Ribbon` – 8 bitów, trafienie: skalarne 26,56 M zapytań/s, wektorowe 175,78 M zapytań/s, wsadowe 247,82 M zapytań/s
+- `Ribbon` – 8 bitów, nietrafienie: skalarne 26,70 M zapytań/s, wektorowe 175,50 M zapytań/s, wsadowe 253,93 M zapytań/s
+- `Bf8` – detekcja wsadowa: trafienie 1046,87 M zapytań/s, nietrafienie 982,24 M zapytań/s
+
 „Prehashing" oznacza, że wejściem jest już `u64` z `ihash::hash64`, a filtr wykonuje tylko jedną rotację bitów wg seed, bez pełnego hashowania. Porównując z `xorf` i `xorfilter-rs`, patrz na ten wiersz — wszystkie trzy mierzą wyłącznie sam filtr. „ihash key" uwzględnia koszt hashowania każdego klucza i odpowiada end-to-end od surowych bajtów klucza do filtru.
 
 Ścieżka zapytania: stałe 3 odczyty odcisków, 3 operacje XOR, jedno porównanie — bez rozgałęzień. Zapytania hurtowe 4-drożne przeplatają 12 odczytów; dla małych partycji w L1 jest to ok. 10% szybciej niż sekwencyjnie.
@@ -91,6 +103,7 @@ Ten sam klucz przy zapisie i zapytaniu musi używać tej samej funkcji hashowej.
 - `Bf8::from_sorted_hashes(&hashes)`: wymaga ścisłego rosnącego porządku, oszczędza sortowanie i kopiowanie; pasuje do fazy budowy SST, gdzie hashe są już posortowane.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: odtwarza owned filtr z deskryptora i odcisków należących do wywołującego. Wywołujący musi wcześniej zweryfikować crc32 i długość zewnętrznej warstwy.
 - `Scratch::with_capacity(key_n)` rezerwuje współdzielony bufor tymczasowy. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` współdzielą ten sam bufor, unikając powtarzalnej alokacji tablic peeling na każdą partycję. Bufor nie jest serializowany; czyste tablice budowania zajmują ok. 26 B/klucz, z buforem hash ok. 34 B/klucz.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (lub `with_key_count_and_bits`): konstruktor bloowego filtra Blooma z wyrównaniem do 64 bajtów, przeznaczony do budowy w jednym przejściu strumienia; wywołanie `push_hash` bezpośrednio ustawia bity bez buforowania pełnej tablicy haszującej, a `finish()` zwraca `None` przy pustym wejściu. Do wstępnego oszacowania liczby bajtów do alokacji można użyć `byte_len_for_keys`.
 
 ### Zapytania
 
@@ -147,4 +160,4 @@ Budowanie Binary Fuse może się nie powieść przy ekstremalnych danych wejści
 
 Uszkodzenie treści odcisków nie jest wykrywalne przez weryfikację układu. Strona odczytu musi najpierw zweryfikować zewnętrzne crc32, a potem wywołać `Ref::from_parts`; pominięcie weryfikacji może skutkować fałszywym „nie istnieje" dla istniejącego klucza. Niespójny układ zwraca `Error::InvalidLayout` lub `Error::LengthMismatch`.
 
-Implementacja zależy od [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) i [ihash](https://crates.io/crates/ihash), wszystkie działają w `no_std`.
+Implementacja zależy od [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) oraz [ihash](https://crates.io/crates/ihash); wszystkie te biblioteki można stosować w środowisku `no_std`. Po włączeniu funkcjonalności `std` moduły `FastLocalBloom`, `FastBloom` i `Ribbon` automatycznie wykorzystują przyspieszenie wektorowe na różnych platformach za pomocą `fearless_simd`; w przeciwnym razie przełączają się na implementacje skalarne.

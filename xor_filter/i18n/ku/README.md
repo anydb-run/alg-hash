@@ -30,6 +30,18 @@ Ne girêdayî `std` e, tenê `alloc` bikartîne. Fîltre xwe-rahîna xwe nade: d
 
 <!-- BENCH:END -->
 
+### Berawindana lezvekirina vektorî ya çend-platformî
+
+Bi `cargo +nightly bench -p xor_filter --bench simd` li ser Apple M2 Max hat pîvandin (262144 mifte, 100 hezar pirsîn; encamên hemû rêyên vektorî û skaler bi temamî yek in):
+
+- `FastLocalBloom` lihevhatin: skaler 197.35 M query/s, vektorî 368.69 M query/s, komî 405.07 M query/s
+- `FastLocalBloom` ne-lihevhatin: skaler 72.76 M query/s, vektorî 379.43 M query/s, komî 429.46 M query/s
+- `Ribbon` 7 bit lihevhatin: skaler 22.09 M query/s, vektorî 93.79 M query/s, komî 110.89 M query/s
+- `Ribbon` 7 bit ne-lihevhatin: skaler 22.57 M query/s, vektorî 93.92 M query/s, komî 112.53 M query/s
+- `Ribbon` 8 bit lihevhatin: skaler 26.56 M query/s, vektorî 175.78 M query/s, komî 247.82 M query/s
+- `Ribbon` 8 bit ne-lihevhatin: skaler 26.70 M query/s, vektorî 175.50 M query/s, komî 253.93 M query/s
+- `Bf8` lêkolîna komî: lihevhatin 1046.87 M query/s, ne-lihevhatin 982.24 M query/s
+
 "Pê-hash" tê wê wateyê ku nûner jixwe `u64` ya `ihash::hash64` e, fîltre tenê careke guhertina bitan li gorî seed dike, hashê temam nayê hesibandin. Dema li hember `xorf` û `xorfilter-rs` berawirdkirin, ev rê dîtine, sêyan hemû tenê fîlterê xwe test dikin. "ihash key" lêhaçîna hasha her keyê dihêle, nûner ji bayta xav a keyê bigihîje fîltre ye ji berê heta dawî.
 
 Rêya pirsan di her keyê de 3 lêxwindina fingerprintê, 3 XOR, careke berawirdkirinê, şax tune ye. Pirsê koma 4 rêyê 12 dîtinên têr-têrkirî dike, parçeyên biçûk di L1 de ji pirsên yek-bi-yek nêzîkî 10% zûtir in.
@@ -91,6 +103,7 @@ Heman key di dema nivîsînê û pirsan de divê heman fonsksiyona hash bikar b�
 - `Bf8::from_sorted_hashes(&hashes)`: zêdebûna qatî hewaz dike, rêz û kopyakirinê qet dike, ji bo hash'ên di qonaxa çêkirina SST de jixwe rêzkirî guncav e.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: fîlterê mijûl ji descryptor û fingerprint'ê ku bixwenderê darê ve dubare avakirîn. Bixwender divê berê kontrol-komê crc32 ya derve û dirêjahiyê kontrol bike.
 - `Scratch::with_capacity(key_n)` bîranîna demkî ya dubare-xebatxoz cihê dest pê dike. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` heman bîranîna demkî bikar tînin, ji bo ku li her parçeyê carek din rêzika peelingê neyê belavkirin. Bîranîna demkî nayê rêzkirin, rêzika çêkirinê bi tena xwe nêzîkî 26 B/key e, bi buffera hashê nêzîkî 34 B/key e.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (an jî `with_key_count_and_bits`): avakerê fîltreya Bloomê ya blokî û bi 64 bytean hevrêz, ji bo avakirina herikbar a yekderbasî; bi `push_hash` rasterast bitan datîne û rêzika tam a hashan nayê depokirin, `finish()` dema têketin vala be `None` vedigerîne, û dikare bi `byte_len_for_keys` hejmara byteyan a veqetandî ji berê ve texmîn bike.
 
 ### Pirs
 
@@ -147,4 +160,4 @@ Fîltreya vala `n` 0 e, rêzika fingerprintê vala ye, hîn jî pirs dikare were
 
 Xirabûna nêrîna fingerprint bi kontrola nêrîna nayê dîtin. Alîyê xwendinê divê berê crc32 ya derve kontrol bike, dûv re `Ref::from_parts` bixe kar; guhertina kontrolê dikare keyên heya wek tune bigire. Ne-hevparbûna nêrîna `Error::InvalidLayout` an `Error::LengthMismatch` vedigere.
 
-Rêbaza xebatê li [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) û [ihash](https://crates.io/crates/ihash) digihîje, hemû li `no_std` de têne bikaranîn.
+Pêkhatina bi [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) û [ihash](https://crates.io/crates/ihash) girêdayî ye; hemû ji bo `no_std` guncaw in. Dema taybetmendiya `std` were çalak kirin, `FastLocalBloom`, `FastBloom` û `Ribbon` bi rêya `fearless_simd` xweber lezvekirina vektorî ya çend-platformî çalak dikin; dema neyê çalak kirin, vedigerin pêkhatina skaler.

@@ -11,13 +11,13 @@ AES რაუნდის ფუნქციებზე დაფუძნე�
 
 `ihash` უზრუნველყოფს 32 / 64 / 128 / 256-ბიტიან პრეფიქსის მიმართ თანმიმდევრულ დაიჯესტებს, ნებისმიერი სიგრძის ნაკადურ გასაღების ნაკადს და 8-ბაიტიანი ჰეშ-ცხრილის მდგომარეობას.
 
-გამოსავალი ბიტობრივად ტოლია `x86_64`, `x86`, `aarch64`, ჩაშენებულ სკალარულ T-table სარეზერვო გზასა ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) და წმინდა CPU პროგრამულ ვექტორს ([fearless_simd](https://docs.rs/fearless_simd)) შორის; მხარს უჭერს `#![no_std]`-სა და C ABI ექსპორტს.
+გამოსავალი `x86_64`, `x86`, `aarch64`, ჩაშენებულ სკალარულ T-table სათადარიგო განხორციელებაში ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) და სუფთა CPU პროგრამულ ვექტორულ განხორციელებაში ([fearless_simd](https://docs.rs/fearless_simd)) ბიტობით თანაბარია; მხარს უჭერს `#![no_std]`-სა და C ABI ექსპორტს.
 
 ${ ./bench/overview.md }
 
 ## გამოყენება
 
-სრული მაგალითის კოდი [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs)-ში; გაშვების ბრძანება:
+სრული მაგალითის კოდი იხილეთ [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), გაშვების ბრძანება:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, `std`-ის ჩართვისას ახორციელებს `std::io::Read`-ს
 - `IHasher`: `new()`, `finish_u128()`, რეალიზებს `core::hash::Hasher`
 - `IBuildHasher`:`new()`, `default()` (`std`-ში თითოეული ნაკადისთვის დამოუკიდებელი შემთხვევითი თესლია, `no_std`-ში უკან დაბრუნებული თესლია `0`).
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (მოწოდებულია `std`-ის ჩართვისას; მხარს უჭერს `new()`-სა და `with_capacity(cap)`-ს).
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (`std`-ის ჩართვისას `hashbrown`-ზეა დაფუძნებული და მხარს უჭერს `new()`-სა და `with_capacity(cap)`-ს)
 
 ### აშკარა seed-ის მოდული
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### სუფთა პროგრამული სარეზერვო გზა და C ინტერფეისი
 
 - `ihash::cpu` (საჭიროებს ფიჩერს `cpu`): ასახავს ძირეული მოდულის ყველა ფუნქციას, `Stream`-ს, `IHasher`-ს, `IBuildHasher`-ს, `HashMap` / `HashSet`-ს (საჭიროებს `std`-ს; იზიარებს ძირეული მოდულის `HashMapExt` / `HashSetExt`-ს) და `cpu::seed` ქვემოდულს, აგრეთვე თავისუფალი ფუნქციებისთვის, `Stream`-ისთვის, `IHasher`-ისთვის, `IBuildHasher`-ისთვის და თესლიანი კოლექციების კონსტრუქციისთვის გვაწვდის `*_with_level`, `with_level` და `from_root_with_level` შესასვლელებს მითითებული `fearless_simd::Level`-ით.
-- `ihash::c` (საჭიროებს ფიჩერს `c`): ექსპორტავს სათაურის ფაილთან [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) თანხვედრილ C ABI სიმბოლოებს (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` და შესაბამის `*_seed` შესასვლელებს); სტატიკური ბიბლიოთეკის ასაგებად შეასრულეთ `cargo rustc -p ihash --release --features c --crate-type staticlib`.
+- `ihash::c` (სჭირდება `c` ფიჩა): ექსპორტს აკეთებს C ABI სიმბოლოებს, რომლებიც შეესაბამება სათაურის ფაილს [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` და შესაბამისი `*_seed` შესასვლელები). სტატიკური ბიბლიოთეკის შესაქმნელად შეგიძლიათ შეასრულოთ `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## მახასიათებლების ჩამრთველები
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - ორსემანტიკური AES შერწყმა: კომპილაციის დროს `AesMode` არჩევს `PreXor`-ს (`aarch64`-ის ნატიური `aese + aesmc` მაკროშერწყმა და სკალარული T-table) და `PostXor`-ს (`x86` / `x86_64`-ის ნატიური `aesenc` / `aesenclast`) შორის XOR-ის შერწყმის თანმიმდევრობას; ცხელ ციკლში დამატებითი XOR ინსტრუქცია არ შემოდის.
 - სტატიკური ინლაინირება და გაშვების დროის დისპეტჩერიზაცია: `std`-ში საჭიროებისამებრ დისპეტჩირდება `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` ან სკალარულ T-table-ზე; `x86` / `x86_64`-ზე კომპილაციის დროს `+aes,+sse2`-ის ჩართვისას `0..=128 B` პირდაპირ ინლაინირდება, ხოლო `> 128 B` კვლავ გაშვების დროის დეტექციით ავტომატურად აუმჯობესებს უფრო ფართო backend-ს.
-- მუტი პროგრამული ვექტორი ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` იყენებს 64-ბაიტიან სწორმის 4×1 KiB სკალარულ T-table-ს ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` იყენებს 4 / 8-განშაქვიან ზაფის მონაკვეთებადა, `> 2048 B` თითო ჯგუფში 32 წყვილ ზაფს 4 ჯგუფის 64B სტატუსის კვეთებზე ადგილზე როტაციული გადატანა 16-განშაქვიანი სტატუსისთვის სარეგისტრო გადასვლის აღმოფხვრის მიზნით; `>= 64 B` სტრიმული გასვლა იყენებს 4 ბლოკის პარალელურ 3-მრუდიან SIMD CTR-ს; [fearless_simd](https://docs.rs/fearless_simd)-ის საფუძველზე პლატფორმისგან დამოუკიდებელი კონდიციური კომპილაციის დისპატი, ფართო-ბაიტიანი თაბლიცის ბექენდი (NEON `TBL4`, AVX-512, WASM) იყენებს სრულ S-box-ის სხავბაზას, AVX2 / SSE4.2 იყენებს `GF((2^4)^2)` კომპოზიტური სფეროს კოშკურ თაბლიცას, ჰარდვერული ბაიტური შერევის გარეშე ავტომატურად სკალარულ T-table-ზე დაბრუნდება, შედეგი ბიტი-ბიტი იდენტურია.
+- სუფთა პროგრამული ვექტორები ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B`-ისთვის გამოიყენება 64-ბაიტით გასწორებული 4×1 KiB სკალარული T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs))); `129..=2048 B`-ისთვის — 4/8-არხიანი ზოლიანი დაყოფა; `> 2048 B`-ისთვის, თითო პარტიაში 32 ჯგუფის ორზოლიანი მეთოდით, 4 ჯგუფის 64B მდგომარეობის ნაჭრები ადგილზე მორიგდება და 16-არხიან მდგომარეობაზე წინ მიიწევა რეგისტრების გადავსების თავიდან ასაცილებლად; `>= 64 B`-ის სტრიმული გამოსავალი იყენებს 4 ბლოკის პარალელურ 3-რაუნდიან SIMD CTR-ს. [fearless_simd](https://docs.rs/fearless_simd)-ზე დაფუძნებული, პლატფორმის პირობითი კომპილაციის გარეშე განაწილება: ფართობაიტოვანი ცხრილის მოძიების ბექენდები (NEON `TBL4`, AVX-512, WASM) იყენებს სრულ ცხრილს S-box-ისთვის; AVX2 / SSE4.2 — `GF((2^4)^2)` კომპოზიტური ველის ტაძრისებურ ცხრილს; ბაიტების ხარჯული გადალაგების აპარატურის არარსებობისას ავტომატურად უბრუნდება სკალარულ T-table-ს, შედეგები ბიტობით თანაბარია.
 
 ### ჰეშ-ცხრილის მდგომარეობა და თესლის იზოლაცია
 
 `IHasher` ნაკადურ მდგომარეობას ერთ 8-ბაიტიან `u64`-მდე აკუმშავს: ფიქსირებული სიგრძის მთელი რიცხვებისა და `0..=64 B` სლაისების ჩაწერა მიდის 64×64->128 ბიტიანი დაკეცილი გამრავლების სწრაფ გზაზე, ხოლო `> 64 B` სლაისების ჩაწერა უბრუნდება მთავარ AES 64-ბიტიან გზას (128-ბიტიანი გამოსავალი `finish_u128` მდგომარეობაზე კიდევ ერთ დაკეცილ გამრავლებას აკეთებს მაღალი 64 ბიტის გენერირებისთვის).
 
-`std`-ის ჩართვისას `IBuildHasher::default()` ნაკად-ლოკალური `RandomState`-ით ინიციალიზებული თესლის სლოტიდან ასრულებს უსაკეტო ოქროს პროპორციის ნაბიჯს და დაკეცვით გამოიმუშავებს თითოეული ცხრილისთვის დამოუკიდებელ თესლს, რაც 8-ბაიტიანი მდგომარეობის მოცულობის შენარჩუნებისას იცავს გასაღებთაშორისი/ცხრილთაშორისი ჰეშ-წყალდიდობისგან (შედარებითი ტესტები იხილეთ [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)-ში).
+`std`-ის ჩართვისას `IBuildHasher::default()` თხრების-ადგილიდან, რომელიც ინიციალიზებულია `RandomState`-ით, ასრულებს უბლოკავ ოქროს თანაფარდობის ნაბიჯს და ხარისხს წარმოადგენს თითოეული ცხრილისთვის დამოუკიდებელ სათესლეებს; ინარჩუნებს 8-ბაიტიან მდგომარეობის მოცულობას და ამავე დროს ეწინააღმდეგება გასაღებებსა და ცხრილებს შორის ჰეშირების წყალდიდობას (შედარებითი ტესტი იხილეთ [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

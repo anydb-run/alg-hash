@@ -11,13 +11,13 @@ Mae hashiau cyffredinol an-gryptograffig yn aml yn wynebu dau fath o gyfaddawdau
 
 Mae `ihash` yn darparu crynoadau blaenddodiad-cyson 32 / 64 / 128 / 256-bit, ffrwd allwedd ffrydiol o unrhyw hyd, a chyflwr tabl hash 8 beit.
 
-Mae'r allbwn yn gyfartal fesul did ymhlith `x86_64`, `x86`, `aarch64`, y gefnogaeth wrth gefn T-table sgalar mewnol ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) a fectorau meddalwedd CPU pur ([fearless_simd](https://docs.rs/fearless_simd)), ac mae'n cefnogi `#![no_std]` ac allforio C ABI.
+Mae'r allbwn yn gyfartal bit am bit rhwng `x86_64`, `x86`, `aarch64`, y T-table sgalar mewnol fel cefn ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) a'r vector meddalwedd CPU pur ([fearless_simd](https://docs.rs/fearless_simd)), gan gefnogi `#![no_std]` ac allforio ABI C.
 
 ${ ./bench/overview.md }
 
 ## Defnydd
 
-Gweld côd enghraifft cyflawn yn [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); gorchymyn rhedeg:
+Gweler y cod enghraifft cyflawn yn [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), gorchymyn rhedeg:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Pam mae angen ei alluogi?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, pan fo `std` wedi'i chychwyn mae'n rhoi `std::io::Read` ar gael
 - `IHasher`: `new()`, `finish_u128()`, yn gweithredu `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (o dan `std`, had annibynnol ar hap fesul edefyn; o dan `no_std`, yn disgyn yn ôl i had `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (yn cael eu darparu pan fydd `std` wedi'i alluogi, yn cefnogi `new()` a `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (pan fo `std` wedi'i alluogi, darperir yn seiliedig ar `hashbrown`, gan gefnogi `new()` a `with_capacity(cap)`)
 
 ### Modiwl had penodol
 
@@ -127,7 +127,7 @@ Wrth basio had `u64` sefydlog, galwch y swyddogaeth gyfatebol o dan `ihash::seed
 ### Cefnogaeth meddalwedd pur a rhyngwyneb C
 
 - `ihash::cpu` (mae angen nodwedd `cpu`): mae'n adlewyrchu holl swyddogaethau'r modiwl gwraidd, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (mae angen `std`; yn rhannu `HashMapExt` / `HashSetExt` y modiwl gwraidd) ac is-fodiwl `cpu::seed`, ac yn darparu mynedfeydd `*_with_level`, `with_level` a `from_root_with_level` ar gyfer swyddogaethau rhydd, `Stream`, `IHasher`, `IBuildHasher` a chynhyrchu casgliadau gyda had, gan bennu `fearless_simd::Level`.
-- `ihash::c` (mae angen nodwedd `c`): yn allforio symbolau C ABI sy'n cyfateb i'r pennawd [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` a'r mynedfeydd `*_seed` cyfatebol); gellir rhedeg `cargo rustc -p ihash --release --features c --crate-type staticlib` i adeiladu llyfrgell statig.
+- `ihash::c` (mae angen nodwedd `c`): yn allforio symbolau ABI C sy'n gyson â'r ffeil benpen [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` a'r mynedfeydd `*_seed` cyfatebol); gellir adeiladu llyfr statig trwy `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Toglo nodweddion
 
@@ -247,12 +247,12 @@ Mae `hash_xof` a `Stream` yn defnyddio'r 32 beit o allbwn `hash256` fel y nod gw
 
 - Cyfuno AES deu-semantig: ar amser cyfuno, mae `AesMode` yn gwahaniaethu rhwng `PreXor` (macro-gyfuno brodorol `aese + aesmc` ar `aarch64` a T-table sgalar) a `PostXor` (trefn cyfuno XOR brodorol `aesenc` / `aesenclast` ar `x86` / `x86_64`), ac nid yw'r ddolen boeth yn cyflwyno cyfarwyddiadau XOR ychwanegol.
 - Mewnosod statig a dosbarthu ar amser rhedeg: o dan `std`, mae'n dosbarthu yn ôl yr angen i `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` neu T-table sgalar; pan fydd `x86` / `x86_64` yn alluogi `+aes,+sse2` ar amser cyfuno, mae `0..=128 B` yn cael ei fewnosod yn uniongyrchol, ac mae `> 128 B` yn dal i uwchraddio'n awtomatig i gefn mwy llydan trwy ganfod ar amser rhedeg.
-- Gwektor meddalwedd pur ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` yn defnyddio tabwl T sgalar 4×1 KiB wedi'i alinio i 64 byte ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` yn defnyddio rhannu stripled 4 / 8 llwybr, `> 2048 B` yn troi 4 set o ddarnion cyflwr 64B yn lleol mewn rhwylliau o 32 set stripled ddwyol i lwytho 16 llwybr cyflwr ymlaen i dod o gorgyforesi cofnydd; `>= 64 B` allbwn llif yn defnyddio 4 bloc cyfochraidd 3 cylch SIMD CTR; gan dal [fearless_simd](https://docs.rs/fearless_simd) ar gyfer rhannu gompiladu amodol sero platfform, cefndiroedd chwilio lled-byd (NEON `TBL4`, AVX-512, WASM) yn defnyddio S-bocs llawn, AVX2 / SSE4.2 yn defnyddio `GF((2^4)^2)` domain cyfunol gwawr twr, pan nad oes cyfnewid byte gweithredyn yn ôl yn awtomatig i fabwl T sgalar, canlyniadau yn gyfwerth un-gydwyth.
+- Vector meddalwedd pur ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): ar gyfer `<= 128 B`, defnyddir T-table sgalar 4×1 KiB wedi'i alinio i 64 bait ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); ar gyfer `129..=2048 B`, blociau stribed 4/8 llwybr; ar gyfer `> 2048 B`, mae pob batch o 32 grŵp dwbl-stribed yn cylchdroi ac yn symud y 4 grŵp o ddarniannau staeth 64B yn lle, gan fuddsoddi 16 llwybr o staethau i ddileu gorlif cofrestri; ar gyfer allbwn llif `>= 64 B`, 4 bloc yn gyfochrog gyda 3 rownd o SIMD CTR; dosbarthu cyd-destunol heb amodau platfform yn seiliedig ar [fearless_simd](https://docs.rs/fearless_simd); ar gyfer cefnau chwilio tabl baitiau llydan (NEON `TBL4`, AVX-512, WASM), defnyddir S-box tabl llawn; ar gyfer AVX2 / SSE4.2, defnyddir chwilio tabl tŵr maes cyfansawdd `GF((2^4)^2)`; pan nad oes chwistrellu baitiau caledwedd, mae'n dychwelyd yn awtomatig i T-table sgalar, gyda chanlyniadau cyfartal bit am bit.
 
 ### Cyflwr tabl hash ac ynysu hadau
 
 Mae `IHasher` yn cywasgu'r cyflwr ffrwd yn un `u64` 8 beit: mae ysgrifennu cyfanrifau hyd sefydlog a sleisiau `0..=64 B` yn defnyddio'r llwybr cyflym lluosi plygu 64×64->128 bit, mae ysgrifennu sleisiau `> 64 B` yn disgyn yn ôl i brif lwybr AES 64-bit (ar gyfer allbwn 128-bit, mae `finish_u128` yn gwneud un lluosi plygu arall ar y cyflwr i gynhyrchu'r 64 bit uchaf).
 
-Pan fydd `std` wedi'i alluogi, mae `IBuildHasher::default()` yn perfformio cam cymhareb aur heb glo o'r slot had a gychwynnwyd gan `RandomState` lleol i'r edefyn ac yn plygu i ddeillio had annibynnol ar gyfer pob tabl, gan wrthsefyll llifogydd hash traws-allwedd/traws-dabl wrth gadw maint cyflwr 8 beit (gweler [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) am y prawf cymharu).
+Pan fo `std` wedi'i alluogi, mae `IBuildHasher::default()` yn gweithredu cam ychwanegol cyfran aur heb glo o slotiau had a ysgogwyd gan `RandomState` lleol i ddannedd, gan wasgu a deillio hadau annibynnol ar gyfer pob tabl, gan gadw maint staeth o 8 bait ac yn yr un pryd yn gwrthsefyll llifogydd hadio trwy allweddi a thablau (gweler [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) ar gyfer profion gwrthryfel).
 
 ${ ./bench/detail.md }

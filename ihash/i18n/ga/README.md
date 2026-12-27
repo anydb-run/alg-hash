@@ -11,13 +11,13 @@ Bíonn dhá chineál oiriúnaithe innealtóireachta i gceist de ghnáth le haise
 
 Cuireann `ihash` achoimrí 32 / 64 / 128 / 256 giotán ar fáil atá comhsheasmhach ó thaobh réimírí de, sreabhadh eochair sruthaithe de fad ar bith, agus stádas tábla haise 8 mbheart.
 
-Tá an t-aschur comhionann go giotán ar ghiotán idir `x86_64`, `x86`, `aarch64`, an cúltaca ionsuite T-tábla scálach ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) agus veicteoir bogearraí LAP amháin ([fearless_simd](https://docs.rs/fearless_simd)), agus tacaíonn sé le `#![no_std]` agus le heaspórtáil C ABI.
+Tá an t-aschur comhionann go bit le bit idir `x86_64`, `x86`, `aarch64`, an cúltaca T-table scálaithe ionsuite ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) agus veicteoirí bogearraí CPU glana ([fearless_simd](https://docs.rs/fearless_simd)); tacaíonn sé le `#![no_std]` agus le heaspórtáil ABI C.
 
 ${ ./bench/overview.md }
 
 ## Úsáid
 
-Féach ar chód samplach iomlán ag [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), ordú rith:
+Feictear an cód samplach iomlán in [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); is é seo an t-ordú chun é a rith:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Cén fáth ar gá é a chumasú?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; nuair a chumasaítear `std`, cuireann sé `std::io::Read` i bhfeidhm
 - `IHasher`: `new()`, `finish_u128()`, cuireann sé `core::hash::Hasher` i bhfeidhm
 - `IBuildHasher`: `new()`, `default()` (faoi `std` síol randamach neamhspleách in aghaidh an snáithe, faoi `no_std` síol cúltaca `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (ar fáil nuair a chumasófar `std`, tacaíonn le `new()` agus `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (nuair a bhíonn `std` cumasaithe, soláthraítear iad bunaithe ar `hashbrown`, agus tacaítear le `new()` agus `with_capacity(cap)`).
 
 ### Modúl síl shoiléir
 
@@ -127,7 +127,7 @@ Nuair a thugtar síol seasta `u64`, glaoigh ar na feidhmeanna comhfhreagracha fa
 ### Cúlstop bogearraí amháin agus comhéadan C
 
 - `ihash::cpu` (teastaíonn an ghné `cpu`): déanann sé scáthánú ar gach feidhm den mhodúl fréimhe, ar `Stream`, `IHasher`, `IBuildHasher`, ar `HashMap` / `HashSet` (teastaíonn `std`, roinneann sé `HashMapExt` / `HashSetExt` an mhodúil fhréimhe) agus ar an bhfo-mhodúl `cpu::seed`, agus soláthraíonn sé iontrálacha `*_with_level`, `with_level` agus `from_root_with_level` a shonraíonn `fearless_simd::Level` do fheidhmeanna saora, do `Stream`, do `IHasher`, do `IBuildHasher` agus do thógáil bailiúchán le síol.
-- `ihash::c` (teastaíonn an ghné `c`): easpórtálann sé siombailí C ABI atá comhsheasmhach leis an gceanntásc [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` agus na hiontrálacha `*_seed` comhfhreagracha), agus is féidir `cargo rustc -p ihash --release --features c --crate-type staticlib` a rith chun leabharlann statach a thógáil.
+- `ihash::c` (teastaíonn an ghné `c`): easpórtálann sé siombailí ABI C atá comhsheasmhach leis an gcomhad ceanntásca [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` agus na pointí iontrála `*_seed` comhfhreagracha); is féidir leabharlann statach a thógáil leis an ordú `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Lascthóga gné
 
@@ -247,12 +247,12 @@ Tá leath uacharach 256 giotán `hi` faoi ghinearach tairiseach tiomsaithe `cons
 
 - Comhcheangal AES de dhá shemantach: ag am tiomsaithe, aonraíonn `AesMode` `PreXor` (`aarch64` dúchasach `aese + aesmc` macramhrú agus T-tábla scálach) ó `PostXor` (`x86` / `x86_64` dúchasach `aesenc` / `aesenclast`) i dtearradh comhcheangail XOR, gan aon ordú XOR breise a chur isteach sa lúb the.
 - Ionlíniú statach agus seoladh ag am rite: faoi `std`, seoltaíonn go huathoibríoch de réir gá go `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` nó T-tábla scálach; nuair a chumasófar `+aes,+sse2` ag am tiomsaithe ar `x86` / `x86_64`, ionlíniú díreach `0..=128 B`, agus `> 128 B` fós uasghrádaithe go huathoibríoch chun cúlra níos leithne ag am rite.
-- Veicteair bogearraí amháin ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` sreabhann chuig ábor T scálaire 4×1 KiB ailíniú 64 báit ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` sreabhann chuig stríopáil 4 / 8 shruth, `> 2048 B` i gcaibidí 32 ghrúpa dúbhalach stríopála, ríomhtar slise 4 ghrúpa stáit 64B in ionad féin chun 16 shruth stáit a thabhairt ar aghaidh chun éilliú cláráin a éalaí; `>= 64 B` aschur sruthaithe sreabhann chuig 3 chúrsa SIMD CTR 4 bhloic i gcomhghabháil; bunaithe ar [fearless_simd](https://docs.rs/fearless_simd), dáileacht gan comhladh cúinní platfóra, cúlchinní taifid na mbáit leathana (NEON `TBL4`, AVX-512, WASM) sreabhann chuig S-bhosca slán-ábor, AVX2 / SSE4.2 sreabhann chuig taifid ábar tuirlach i gcoimpléad `GF((2^4)^2)`, gan shuilbeadh leictreach báití, tuitneamh uathoibríoch chuig ábor T scálaire, toradh rún-ina-éileamh.
+- Veicteoirí bogearraí glana ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): úsáideann `<= 128 B` T-table scálaithe 4×1 KiB ailínithe go 64 beart ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); úsáideann `129..=2048 B` blocáil stríocach 4 / 8 slí; le haghaidh `> 2048 B`, déantar 4 shlis 64B de staid a rothlú in áit trí 32 ghrúpa de dhá stríoc a chur chun cinn in aghaidh an bhaisc chun 16 shlí staid a chur chun cinn sa tslí is go ndíoltar le cur thar maoil na rialtán; le haghaidh aschur sruthú `>= 64 B`, úsáidtear 4 bhloc chomhthreomhara SIMD CTR 3 bhabhta; bunaithe ar [fearless_simd](https://docs.rs/fearless_simd), déantar an roghnú gan aon choinníoll tiomsúcháin ardáin: úsáideann na cúil chuardaigh tábla leathanbheart (NEON `TBL4`, AVX-512, WASM) S-box den tábla iomlán, úsáideann AVX2 / SSE4.2 cuardach tábla túrtha réimse comhdhéanta `GF((2^4)^2)`, agus nuair nach bhfuil aon athshocrú beart crua-earraí ann, téann sé ar ais go huathoibríoch chuig T-table scálaithe; bíonn na torthaí comhionann go bit le bit.
 
 ### Staid tábla haise agus eantalasacht shíol
 
 Comhraiceann `IHasher` an staid sruthach ina aon `u64` 8 bheart: slánuimhreacha fad seasta agus clárú slisne `0..=64 B` a chur ar bhealach tapa iolraithe folaithe 64×64->128 giotán, clárú slisne `> 64 B` ag titim ar bhealach AES príomhúil 64 giotán (aschur 128 giotán `finish_u128` a dhéanann iolrú folaithe eile ar an staid chun na 64 giotán uacharaigh a ghiniúint).
 
-Nuair a chumasófar `std`, déanann `IBuildHasher::default()` céim gaolmhach uathúil gan eangla ó shuíomh síol a bhfuil `RandomState` ábhartha do shnáithe tosaigh ann, agus foluaíonn sí síol neamhspleách in aghaidh ghabhla, ag coinniiú toirt staid 8 bheart ag an am céanna agus ag friotaíocht tuileanna haise tras-eochra/tras-tábla (féach tástáil i gcomparáid in [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Nuair a chumasáitear `std`, déanann `IBuildHasher::default()` céim gan ghlas de réir an chómhroinnt óir ó shlat an tsíl atá tosaithe ag `RandomState` áitiúil don snáithe, agus filleann agus díorthaíonn sé síol neamhspleách do gach tábla, while ag coimeád mhéid staid 8 mbeart agus ag cur in aghaidh tuilte haise tras-eochair/tras-tábla (féach an tástáil chomparáide in [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

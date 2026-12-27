@@ -11,13 +11,13 @@ Umumiy kriptografik bo‘lmagan xeshlar odatda ikki turdagi muhandislik kompromi
 
 `ihash` 32 / 64 / 128 / 256 bitli prefiksga mos xulosa, ixtiyoriy uzunlikdagi oqimli kalit oqimi va 8 baytli xesh jadvali holatini taqdim etadi.
 
-Chiqish `x86_64`, `x86`, `aarch64`, ichki skalyar T-jadval zaxirasi ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) va toza CPU dasturiy vektorlari ([fearless_simd](https://docs.rs/fearless_simd)) orasida bitma-bit teng, `#![no_std]` va C ABI eksportini qoʻllab-quvvatlaydi.
+Chiqarilgan natija `x86_64`, `x86`, `aarch64` platformalari, ichki skalyar T-table zaxira ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) va sof CPU dasturiy vektor ([fearless_simd](https://docs.rs/fearless_simd)) o‘rtasida bitma-bit teng bo‘lib, `#![no_std]` hamda C ABI eksportini qo‘llab-quvvatlaydi.
 
 ${ ./bench/overview.md }
 
 ## Foydalanish
 
-To'liq misol kodi [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), ishga tushirish buyrug'i:
+To‘liq misol kodini [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) da ko‘ring; ishga tushirish buyrug‘i:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Nega yoqish kerak?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, `std` yoqilganda `std::io::Read` ni amalga oshiradi
 - `IHasher`: `new()`, `finish_u128()`, `core::hash::Hasher`ni amalga oshiradi
 - `IBuildHasher`: `new()`, `default()` (`std` da har katalog uchun tasodifiy mustaqil seed, `no_std` da seed `0` ga qaytadi)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (`std` yoqilganda taqdim etiladi, `new()` va `with_capacity(cap)` ni qo'llab-quvvatlaydi)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (`std` yoqilganda `hashbrown` asosida taqdim etiladi, `new()` hamda `with_capacity(cap)` funksiyalari qo‘llab-quvvatlanadi)
 
 ### Eksplitsit urug'li modullar
 
@@ -127,7 +127,7 @@ Aniqlangan `u64` seed ni o'tkazganda `ihash::seed` ostidagi mos funksiyani chaqi
 ### Sof dasturiy zaxira va C interfeysi
 
 - `ihash::cpu` (`cpu` xusus kerak): ildiz modulning barcha funksiyalarini, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (`std` kerak, ildiz modulning `HashMapExt` / `HashSetExt` ni qo'llaydi) va `cpu::seed` modulini o'ynaydi; erkin funksiyalar, `Stream`, `IHasher`, `IBuildHasher` va seed bilan to'plam qurish uchun belgilangan `fearless_simd::Level` ning `*_with_level`, `with_level` va `from_root_with_level` kirish nuqtalarini taqdim etadi.
-- `ihash::c` (`c` xusus kerak): sarlavha fayli [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) bilan mos C ABI belgilarini eksport qiladi (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` va mos `*_seed` kirish nuqtalari); statik kutubxonani qurish uchun `cargo rustc -p ihash --release --features c --crate-type staticlib` ni bajarish mumkin.
+- `ihash::c` (`c` xususiyati talab etiladi): [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) boshqarma fayli bilan mos C ABI belgilarini eksport qiladi (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` hamda ularga mos `*_seed` kirish nuqtalari). Statik kutubxonani `cargo rustc -p ihash --release --features c --crate-type staticlib` buyrug‘i orqali qurish mumkin.
 
 ## Xususiyat o'chirgichlari
 
@@ -247,12 +247,12 @@ Quyida `F(x) = MixColumns(ShiftRows(SubBytes(x)))` to'liq kalitsiz AES davrini, 
 
 - Ikki ma'noli AES birlashmasi: kompilyatsiya paytida `AesMode` orqali `PreXor` (`aarch64` tug'ilma `aese + aesmc` makro birlashmasi va skalyar T-jadval) va `PostXor` (`x86` / `x86_64` tug'ilma `aesenc` / `aesenclast`) XOR birlashmasi tartibi farqlanadi; issiq siklda qo'shimcha XOR buyruqlari kiritilmaydi.
 - Statik inline va runtime yo'naltirish: `std` da talab bo'yicha `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` yoki skalyar T-jadvalga yo'naltiriladi; `x86` / `x86_64` kompilyatsiya paytida `+aes,+sse2` yoqilganda `0..=128 B` to'g'ridan-to'g'ri inline, `> 128 B` hali ham runtime aniqlash orqali avtomatik kengroq backend'ga yangilanadi.
-- Toza dasturiy vektorlar ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu) orqali): `<= 128 B` — 64 bayt moslashtirilgan 4×1 KiB skalyar T-jadval ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` — 4 / 8 kanalli lenta bloklash; `> 2048 B` — har safar 32 guruh ikki lenta juftligi orqali 4 guruh 64B holat slayslarini joyida rotatsiya orqali 16 kanalli holatlarni surish, bunda registr to‘lishi yo‘qotiladi; `>= 64 B` oqim chiqishi — 4 blok parallel 3 raund SIMD CTR; [fearless_simd](https://docs.rs/fearless_simd) asosida platformaga bog‘liq shartli kompilyatsiyasiz dispetching: keng baytli jadval qidiruv orqali (NEON `TBL4`, AVX-512, WASM) to‘liq jadval S-box, AVX2 / SSE4.2 uchun `GF((2^4)^2)` murakkab soha devorli jadval qidiruv; qurilma bayt aralashtirish yo‘q bo‘lsa avtomatik ravishda skalyar T-jadvalga qaytish, natijalar bitma-bit mos keladi.
+- Sof dasturiy vektor ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` uchun 64 baytga tizilgan 4×1 KiB skalyar T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ishlatiladi; `129..=2048 B` uchun 4/8 yo‘li tasmali bloklarga ajratish qo‘llanadi; `> 2048 B` holatda har bir 32 guruhli ikki tasma to‘plami bo‘yicha 4 ta 64B holat kesmasi joyida aylanib, 16 yo‘li holat ilg‘oriladi, bu register toshib ketishini bartaraf etadi; `>= 64 B` oqimli chiqarish uchun 4 blok parallel 3 davrli SIMD CTR qo‘llanadi; [fearless_simd](https://docs.rs/fearless_simd) asosida platformaga bog‘liq shartli kompilyatsiya bo‘yicha nol taqsimot; keng baytli jadval qidirish backendlari (NEON `TBL4`, AVX-512, WASM) to‘liq jadval S-boxidan foydalanadi, AVX2 / SSE4.2 esa `GF((2^4)^2)` murakkab maydon minora jadval qidiruvidan foydalanadi; apparat bayt almashtirish imkoni bo‘lmasa, avtomatik ravishda skalyar T-table‘ga qaytadi, natijalar bitma-bit bir xil bo‘ladi.
 
 ### Hash jadval holati va seed izolatsiyasi
 
 `IHasher` oqim holatini bitta 8 baytli `u64` ga siqadi: aniq uzunlikdagi butun sonlar va `0..=64 B` kesma yozish 64×64->128-bit bukish ko'paytirish tez yo'ldan o'tadi; `> 64 B` kesma yozish asosiy AES 64-bit yo'lga qaytadi (128-bit chiqish `finish_u128` holatga yana bitta bukish ko'paytirish orqali yuqori 64 bitni hosil qiladi).
 
-`std` yoqilganda `IBuildHasher::default()` katalog lokal `RandomState` dan boshlangan seed slotidan qulfissiz oltin nisbat qadami va bukish orqali har jadval mustaqil seedini hosil qiladi; 8 baytli holat hajmini saqlab turib kali/jadval oʻrtasidagi hash toshqinlariga qarshi koʻrsatiladi (taqqoslash sinovi [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) da).
+`std` yoqilganda, `IBuildHasher::default()` tred lokal `RandomState` bilan dasturlangan urug‘ o‘rindig‘idan kilitsiz oltin nisbat qadamini bajaradi va har bir jadval uchun mustaqil urug‘ni yoyib chiqaradi; 8 baytli holat hajmini saqlab turarkan, kalitlararo/jadvallararo hash toshqinlariga qarshi turadi (taqqoslash testini [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) da ko‘ring).
 
 ${ ./bench/detail.md }

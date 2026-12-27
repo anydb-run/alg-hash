@@ -11,13 +11,13 @@ Almenn ódulritunarleg hakk standa oft frammi fyrir tveimur verkfræðilegum má
 
 `ihash` býður upp á 32/64/128/256 bita forskytissamræmdar samantektir, streymandi lykilstreymi af hvaða lengd sem er og 8 bæta stöðu hakkatöflu.
 
-Úttakið er bit fyrir bit jafnt milli `x86_64`, `x86`, `aarch64`, innbyggðs skalar T-töflu varúðarleiðar ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) og hreins CPU hugbúnaðarvigurs ([fearless_simd](https://docs.rs/fearless_simd)), og styður `#![no_std]` og útflutning á C ABI.
+Útflutningur er bita fyrir bita jafnt á milli `x86_64`, `x86`, `aarch64`, innbyggðra skalar T-tafla (sjá [soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) og hreinna CPU hugbúnaðarvigra (sjá [fearless_simd](https://docs.rs/fearless_simd)); stuðningur við `#![no_std]` og C ABI útflutning.
 
 ${ ./bench/overview.md }
 
 ## Notkun
 
-Fyllt dæmakóða finnst í [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), keyrsluskipun:
+Fyrir heildardæmi um kóða sjá [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), keyrslufyrirmæli:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Hvers vegna þarf að virkja það?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; útfærir `std::io::Read` þegar `std` er virkt
 - `IHasher`: `new()`, `finish_u128()`, útfærir `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (undir `std` er hver þráður með sitt slembna óháða fræ; undir `no_std` er fallið aftur á fræ `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (í boði þegar `std` er virkt; styðja `new()` og `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (þegar `std` er virkjað eru þau veitt þvert á `hashbrown`, með stuðningi við `new()` og `with_capacity(cap)`)
 
 ### Eining fyrir skýrt sáð
 
@@ -127,7 +127,7 @@ Hvers vegna þarf að virkja það?
 ### Hrein hugbúnaðarvaraleið og C-viðmót
 
 - `ihash::cpu` (krefst eiginleikans `cpu`): speglar öll föll rótareiningarinnar, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (krefst `std`; deilir `HashMapExt` / `HashSetExt` rótareiningarinnar) og undireininguna `cpu::seed`, og býður upp á `*_with_level`, `with_level` og `from_root_with_level` innganga með tilgreindu `fearless_simd::Level` fyrir frjáls föll, `Stream`, `IHasher`, `IBuildHasher` og smíði safna með fræi.
-- `ihash::c` (krefst eiginleikans `c`): flytur út C ABI tákn sem eru í samræmi við hausinn [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h): (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` og samsvarandi `*_seed` innganga); hægt er að keyra `cargo rustc -p ihash --release --features c --crate-type staticlib` til að byggja statískt bókasafn.
+- `ihash::c` (krefst eiginleikans `c`): flytur út C ABI-tákn sem samsvara skjalasafninu [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` og samsvarandi `*_seed` innganga); mæget framkvæma `cargo rustc -p ihash --release --features c --crate-type staticlib` til að smíða kyrrstöðuleib.
 
 ## Eiginleikar
 
@@ -247,12 +247,12 @@ Efri 256 bita hálfan `hi` er virkjuð eftir þörfum með þýðingartíma fast
 
 - Tvímerkingarleg AES-samþætting: á þýðingartíma greinir `AesMode` á milli `PreXor` (frumbyggðrar `aese + aesmc` macro-samþættingar og skalar T-töflu á `aarch64`) og `PostXor` (frumbyggðra `aesenc` / `aesenclast` á `x86` / `x86_64`) í röð XOR-samþættingar, og heita lykkjan kynnir engar aukalegar XOR-skipanir.
 - Stöðug innfelling og dreifing við keyrslu: undir `std` er dreift eftir þörfum til `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` eða skalar T-töflu; þegar `+aes,+sse2` eru virk á þýðingartíma fyrir `x86` / `x86_64` er `0..=128 B` innfellt beint, en `> 128 B` er samt uppfært sjálfkrafa í breiðari bakenda eftir keyrsluprófun.
-- Hreinn hugbúnaðarvigrar ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` notar 64-bítt jafnaða 4×1 KiB skalarí-T-töflu ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` notar 4 / 8 brauta bandskiptingu; `> 2048 B` keyrir 32 hópaf tvöfalda bandskipta á 4 hópaf 64B stöðuskurða skipta í staðinn til að halda 16 brauta stöðu án skráarskiptingar; `>= 64 B` straumur út notar 4 blokkir samsíða í 3 umferðum SIMD CTR; byggð á [fearless_simd](https://docs.rs/fearless_simd) með engri aðalskrá, breið-bítt töflugrannabakendi (NEON `TBL4`, AVX-512, WASM) notar fulla S-kistu, AVX2 / SSE4.2 notar samsetta svæði `GF((2^4)^2)` stökk-tölflugrann, án hvolfbyteskiptingar fellur sjálfkrafa aftur á skalarí-T-töflu, niðurstöður bitamóts eins.
+- Hrein hugbúnaðarvigrar (sjá [ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` nýtir 64-bita samræmdar 4×1 KiB skalar T-töflur (sjá [soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` nýtir 4- eða 8-rásu bandaskipting, `> 2048 B` snýr 4 hópa af 64B ástöðusnippum á staðnum með 32 hópum af tvöföldum böndum í hverri lotu til að drífa 16 rásir áfram og koma í veg fyrir skrárúmsyfirfullingu; streymisúttak `>= 64 B` nýtir 4 blokkir samhliða í 3 SIMD CTR-um; byggt á [fearless_simd](https://docs.rs/fearless_simd) með núll skilyrðisafgreiningu eftir vöxtum, breiðbíta töfluleit bakendir (NEON `TBL4`, AVX-512, WASM) nota heilar S-box töflur, AVX2 / SSE4.2 nota tornlaga töfluleit í `GF((2^4)^2)` samsettu sviði, sjálfkrafa aftur í skalar T-töflur þegar enginn vélbúnaðar bítasveifla er tiltækur, útkoma bita fyrir bita jafn.
 
 ### Ástand tætitöflu og einangrun fræs
 
 `IHasher` þjappar streymisástandinu í eitt 8 bæta `u64`: skrif á föstum heiltölum og sneiðum `0..=64 B` fara hraða leið 64×64->128 bita samþjöppunarföldunar; skrif á sneiðum `> 64 B` falla aftur á aðal AES 64-bita leiðina (128-bita úttakið `finish_u128` gerir eina samþjöppunarföldun til viðbótar á ástandinu til að búa til efri 64 bitin).
 
-Þegar `std` er virkt framkvæmir `IBuildHasher::default()` læsalausa gullna hlutfalls skrefun úr frærauf sem er frumstillt úr þráðbundnu `RandomState` og fellur saman til að leiða sjálfstætt fræ fyrir hverja töflu; þannig er 8 bæta ástandsstærðin varðveitt á sama tíma og staðið er gegn tætiflóði þvert á lykla/töflur (samanburðarpróf sjá [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Þegar `std` er virkjað notar `IBuildHasher::default()` fræstöðva sem eru upphafsstillingar úr þráðbundinni `RandomState` til að keyra læsilausa framvindu eftir gullhlutfalli og falga til að afleiða sjálfstæðan fræ fyrir hverja töflu, þannig að 8-bita ástöðustærð er varðveitt og jafnframt verndun gegn hash-flóðum milli lykla og talna er háð (sjá andstæðupróf í [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

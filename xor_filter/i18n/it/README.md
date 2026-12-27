@@ -30,6 +30,18 @@ Non dipende da `std`, usa solo `alloc`. Il filtro non è autodescrittivo: descri
 
 <!-- BENCH:END -->
 
+### Confronto dell'accelerazione vettoriale multipiattaforma
+
+Benchmark eseguiti su Apple M2 Max con `cargo +nightly bench -p xor_filter --bench simd` (262144 chiavi, 100.000 query; tutti i percorsi vettoriali e scalari producono risultati identici):
+
+- `FastLocalBloom` hit: scalare 197.35 M query/s, vettoriale 368.69 M query/s, batch 405.07 M query/s
+- `FastLocalBloom` miss: scalare 72.76 M query/s, vettoriale 379.43 M query/s, batch 429.46 M query/s
+- `Ribbon` 7 bit, hit: scalare 22.09 M query/s, vettoriale 93.79 M query/s, batch 110.89 M query/s
+- `Ribbon` 7 bit, miss: scalare 22.57 M query/s, vettoriale 93.92 M query/s, batch 112.53 M query/s
+- `Ribbon` 8 bit, hit: scalare 26.56 M query/s, vettoriale 175.78 M query/s, batch 247.82 M query/s
+- `Ribbon` 8 bit, miss: scalare 26.70 M query/s, vettoriale 175.50 M query/s, batch 253.93 M query/s
+- `Bf8` probing in batch: hit 1046.87 M query/s, miss 982.24 M query/s
+
 “Pre-hash” indica che l'input è già un `u64` di `ihash::hash64`; il filtro esegue solo una rotazione di bit in base al seed e non calcola più l'hash completo. Nel confronto con `xorf` e `xorfilter-rs`, guarda questa riga: tutti e tre misurano solo il filtro stesso. “ihash key” include il costo di hashing per ogni chiave e rappresenta il tempo end-to-end dall'ingresso dei byte della chiave originale nel filtro.
 
 Il percorso di query esegue per ogni chiave esattamente 3 letture di fingerprint, 3 XOR e un confronto, senza diramazioni. La query batch a 4 vie interlaccia le 12 letture; quando le partizioni piccole sono in L1 è circa il 10% più veloce della query una per una.
@@ -91,6 +103,7 @@ La stessa chiave deve usare la stessa funzione di hash in scrittura e in query. 
 - `Bf8::from_sorted_hashes(&hashes)`: richiede un ordine strettamente crescente, evitando ordinamento e copia; adatto a hash già ordinati nella fase di costruzione SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: ricostruisce un filtro owned dal descrittore e dai fingerprint di proprietà del chiamante. Il chiamante deve prima verificare il crc32 esterno e la lunghezza.
 - `Scratch::with_capacity(key_n)` prealloca uno scratch riutilizzabile. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` riutilizzano lo stesso scratch, evitando di riallocare l'array di peeling per ogni partizione. Lo scratch non viene serializzato; i soli array di costruzione occupano circa 26 B/key, circa 34 B/key includendo il buffer degli hash.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (oppure `with_key_count_and_bits`): costruttore di filtri di Bloom a blocchi allineati a 64 byte, pensato per la costruzione streaming in un unico passaggio; `push_hash` imposta direttamente i bit senza memorizzare in cache l'intero array di hash, `finish()` restituisce `None` a input vuoto, e `byte_len_for_keys` permette di stimare in anticipo il numero di byte da allocare.
 
 ### Query
 
@@ -147,4 +160,4 @@ La costruzione di Binary Fuse può fallire con input estremi, restituendo `Error
 
 La corruzione del contenuto dei fingerprint non può essere rilevata tramite la validazione del layout. Il lato lettura deve prima verificare il crc32 esterno, poi chiamare `Ref::from_parts`; saltare la verifica può far sì che una chiave esistente venga considerata assente. Un layout incoerente restituisce `Error::InvalidLayout` o `Error::LengthMismatch`.
 
-L'implementazione dipende da [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) e [ihash](https://crates.io/crates/ihash), tutte utilizzabili con `no_std`.
+L'implementazione dipende da [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) e [ihash](https://crates.io/crates/ihash), tutti compatibili con `no_std`. Abilitando la feature `std`, `FastLocalBloom`, `FastBloom` e `Ribbon` attivano automaticamente l'accelerazione vettoriale multipiattaforma tramite `fearless_simd`; in caso contrario, si ricade su un'implementazione scalare.

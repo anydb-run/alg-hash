@@ -11,13 +11,13 @@ Hash ez-kriptografiko orokorrek bi ingeniaritza-konpromiso mota izaten dituzte s
 
 `ihash`-ek 32 / 64 / 128 / 256 biteko aurrizkiarekiko koherentzia duen digest-a, edozein luzeratako gako-korronte jarraitua eta 8 byteko hash-taula-egoera eskaintzen ditu.
 
-`x86_64`, `x86`, `aarch64`, barneko eskalar T-taula ordezkoa ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) eta garbi CPU software bektorea ([fearless_simd](https://docs.rs/fearless_simd)) artean bitu berekoa da; `#![no_std]` eta C ABI esportazioa onartzen du.
+Emaitza `x86_64`, `x86`, `aarch64`, barneko eskalar T-taula ordez ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) eta CPU software bektorial hutsa ([fearless_simd](https://docs.rs/fearless_simd)) artean bit-identikoa da; `#![no_std]` eta C ABI esportazioa onartzen du.
 
 ${ ./bench/overview.md }
 
 ## Erabilera
 
-Osoko adibide kodea [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) ikus dezakezu; exekuzio agina:
+Kompleto adibide-kodea [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) erreferentzian ikus daiteke, exekuzio agerra:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Zergatik behar da gaitu?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; `std` gaituta `std::io::Read` inplementatzen du
 - `IHasher`: `new()`, `finish_u128()`, `core::hash::Hasher` betetzen du
 - `IBuildHasher`: `new()`, `default()` (`std`-n hodei bakoitzeko ausarri seed independentea, `no_std`-n seed `0`-ra itzulita)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (`std` gaituta eskaintzen dira, `new()` eta `with_capacity(cap)` onartzen dituzte)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (`std` gaitutasuna aktibo dagoenean `hashbrown` oinarritzat ematen da, `new()` eta `with_capacity(cap)` eusten du)
 
 ### Hazi esplizituko modulua
 
@@ -127,7 +127,7 @@ Zergatik behar da gaitu?
 ### Software hutseko backerra eta C interfazea
 
 - `ihash::cpu` (`cpu` ezaugarria beharrezkoa): oin-moduluko funtzio guztiak, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (`std` beharrezkoa, oin-moduluko `HashMapExt` / `HashSetExt` partekatzen dituzte) eta `cpu::seed` azpimodulua islatzen ditu; aske funtzioetarako, `Stream`, `IHasher`, `IBuildHasher` eta seed-eko multzo-eraikuntzatarako `fearless_simd::Level` zehaztutako `*_with_level`, `with_level` eta `from_root_with_level` sarrera-erak ematen ditu.
-- `ihash::c` (`c` ezaugarria beharrezkoa): [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) testu-buruarekin bat datorren C ABI sinboloak esportatzen ditu (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` eta dagokio `*_seed` sarrera-erak); `cargo rustc -p ihash --release --features c --crate-type staticlib` exekuta daiteke liburutegi estatikoa eraikitzeko.
+- `ihash::c` (`c` ezaugarria beharrezkoa): [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) goiburuko fitxategiarekin bat datozen C ABI sinboloak esportatzen ditu (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` eta dagokien `*_seed` sarrera-puntuekin); `cargo rustc -p ihash --release --features c --crate-type staticlib` exekuta daiteke estatiko liburutegia eraiki ahal izateko.
 
 ## Ezaugarri-etengailuak
 
@@ -247,12 +247,12 @@ Bide 4 egoera `[l0, l1, l2, l3]` AMA asimetrikoan sartzen dira, isomorfismo zuta
 
 - Bi-esnatura AES fusionatzea: konpilazio-unean `AesMode`-k `PreXor` (`aarch64` natibo `aese + aesmc` macro-fusiona eta eskalar T-taula) eta `PostXor` (`x86` / `x86_64` natibo `aesenc` / `aesenclast`) XOR fusionatze-ordenak bereizten ditu; bide beroak ez du gehikuntza XOR agindurik sartzen.
 - Estatikoa integratzea eta exekuzio-une banaketa: `std`-n beharrezkoan banatua `AVX-512F + VAES`-ra, `AVX2 + VAES`-ra, `AVX + AES`-ra, `SSE2 + AES`-ra, `ARMv8 AES + NEON`-ra edo eskalar T-taula; `x86` / `x86_64` konpilazio-unean `+aes,+sse2` gaituta, `0..=128 B` zuzenean integratuta, `> 128 B` exekuzio-une detekzioz zuzenki auto-bolbidea zabalduagoa atzeko aldera.
-- Software bektore garbia ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` 64 byte lerrokatutako 4×1 KiB eskalar T-taula bideratzen da ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` 4 / 8 bide zerrenda-blokeetara, `> 2048 B` bakoitzeko 32 multzo bikoitza-zerrenda 4 multzo 64B egoera-euskarriak in-plau biratuz 16 bide-egoera aurreratuz erregistro gainebarnea ezabatuz; `>= 64 B` fluxu-irteera 4 bloke paralelo 3 tarte SIMD CTR bideratzen da; [fearless_simd](https://docs.rs/fearless_simd) oinarritutako plataforma baldintzarik gabe biderkatua, byte zabal taula-begiratu backendak (NEON `TBL4`, AVX-512, WASM) S-box taula osoa bideratzen du, AVX2 / SSE4.2 `GF((2^4)^2)` konposatu-eremuko dorre-egitura taula-begiratua, hardware byte-shuffle barik auto-deskendu eskalar T-taulara, emaitzak bitzeka bat.
+- Software bektorial hutsa ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` 64 byte-ko lerrokatutako 4×1 KiB eskalar T-taula erabiltzen da ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` 4 / 8 bideko zebra-maketa blokekatzea erabiltzen da, `> 2048 B` 32 taldekako 2 zebra-taldeka 4 taldekako 64B egoera-zatiak in-plau borrokatu eta 16 bideen egoera aurreratzeko erregistro-orainbetetzea kentzen da; `>= 64 B`-ko fluxu-emaitza 4 bloke paralelo 3 tarte SIMD CTR bidez ematen da; [fearless_simd](https://docs.rs/fearless_simd) oinarri platformatikoki baldintzatu gabeko konpilazio banaketa, zabal-byte taula-bilaketa atzealdea (NEON `TBL4`, AVX-512, WASM) taula oso S-kutxaren bidez, AVX2 / SSE4.2 `GF((2^4)^2)` ospe-metatarako torre-bilaketa, hardware byte-shuffle ez dagoenean automatikoki eskalar T-taula ordez itzul, emaitza bit-identikoa.
 
 ### Hash-taula egoera eta seed isolamendua
 
 `IHasher`-k fluxu-egoera 8 biko `u64` bakarrera tolestua: luzera finkoko zenbaki osokoak eta `0..=64 B` zati idazketak 64×64->128 biko tolestu biderketa bide azkarraren bidez, `> 64 B` zati idazketak AES nagusiko 64 biko bidera itzultzen dira (128 biko irteera `finish_u128` egoera berriro tolestu biderketa bat goiko 64 bikoak sortzen dituzten).
 
-`std` gaituta, `IBuildHasher::default()`-k hodei lokal `RandomState` hasieratutako seed kokapenetatik lock gabeko urezko proporcio pausoak exekutatzen ditu eta tolestuta taula bakoitzeko seed independentea eratorria, 8 biko egoera tamaina mantenduz key arteko / taula arteko hash-urratsak aurkatzeko (kontrako test [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) ikusi).
+`std` gaituta dagoenean, `IBuildHasher::default()` hileta-eremeko `RandomState` hasieratutako hazi-lerroa blokeorik gabeko urrezko erratiko urratsez exekutatzen du eta murriztuz taulaka hazi independenteak eratorri, 8 byte-ko egoera-tamaina mantenduz gakauen arteko / taulen arteko hash-inundazioari aurre eginez (ikergailu-probak [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) ikus).
 
 ${ ./bench/detail.md }

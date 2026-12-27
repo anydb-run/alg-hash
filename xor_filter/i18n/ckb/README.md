@@ -30,6 +30,18 @@
 
 <!-- BENCH:END -->
 
+### بەراوردکردنی خێراکردنی ڤێکتەریی چەند-پلاتفۆرمی
+
+لەسەر Apple M2 Max بە `cargo +nightly bench -p xor_filter --bench simd` ڕاستەوخۆ تاقیکراوەتەوە (262144 کلیل، 100 هەزار داواکاری؛ ئەنجامی ڕێڕەوی ڤێکتەری و سکالاری هەموو بە تەواوی یەکسانن):
+
+- `FastLocalBloom` تێکەوتن: سکالاری 197.35 M query/s، ڤێکتەری 368.69 M query/s، کۆمەڵەیی 405.07 M query/s
+- `FastLocalBloom` نەتێکەوتن: سکالاری 72.76 M query/s، ڤێکتەری 379.43 M query/s، کۆمەڵەیی 429.46 M query/s
+- `Ribbon` 7 بیت، تێکەوتن: سکالاری 22.09 M query/s، ڤێکتەری 93.79 M query/s، کۆمەڵەیی 110.89 M query/s
+- `Ribbon` 7 بیت، نەتێکەوتن: سکالاری 22.57 M query/s، ڤێکتەری 93.92 M query/s، کۆمەڵەیی 112.53 M query/s
+- `Ribbon` 8 بیت، تێکەوتن: سکالاری 26.56 M query/s، ڤێکتەری 175.78 M query/s، کۆمەڵەیی 247.82 M query/s
+- `Ribbon` 8 بیت، نەتێکەوتن: سکالاری 26.70 M query/s، ڤێکتەری 175.50 M query/s، کۆمەڵەیی 253.93 M query/s
+- `Bf8` پشکنینی کۆمەڵەیی: تێکەوتن 1046.87 M query/s، نەتێکەوتن 982.24 M query/s
+
 «pre-hash» واتە ئەوەیە کە ئینپووت پێشتر `u64`ی `ihash::hash64`ە، فلتەرەکە تەنها یەک جار bit rotation بەپێی seed دەکات و چیتر هاشی تەواو ناژمێرێت. لە بەراوردکردن لەگەڵ `xorf` و `xorfilter-rs` ئەم ڕیزە ببینە؛ هەر سێکیان تەنها فلتەرەکە خۆی تاقی دەکەنەوە. «ihash key» تێچووی هاشی هەر کلیلێک لەخۆدەگرێت و کاتی end-to-end لە بایتی کلیلی خامەوە بۆ چوونە ناو فلتەرەکە نیشان دەدات.
 
 ڕێچکەی پرسیار بۆ هەر کلیلێک بە شێوەیەکی جێگیر 3 جار خوێندنەوەی پەنجەمۆر، 3 جار XOR و یەک بەراوردە، هیچ لقێک نییە. پرسیاری کۆمەڵی 4-ڕێگە 12 خوێندنەوە بە شێوەی interleave ڕێز دەکات؛ کاتێک بەشە بچووکەکە لە L1 دایە، نزیکەی 10% خێراترە لە پرسیاری یەک بە یەک.
@@ -91,6 +103,7 @@ fn main() -> Result<(), xor_filter::Error> {
 - `Bf8::from_sorted_hashes(&hashes)`: داوای زیادبوونی توند دەکات، ڕیزکردن و کۆپیکردن پێویست ناکات، گونجاوە بۆ هاشە ڕیزکراوەکانی قۆناغی دروستکردنی SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: فلتەری owned لە دیسکریپتەر و پەنجەمۆرەکانی خاوەندارێتی caller دوبارە دروست دەکات. Caller دەبێت سەرەتا crc32 ی دەرەوە و درێژییەکە پشکنین بکات.
 - `Scratch::with_capacity(key_n)` شوێنی scratch ی دووبارە بەکارهێنراوەوە reserve دەکات. `from_keys_with`، `try_from_hashes_with` و `from_sorted_hashes_with` هەمان scratch بەکاردەهێننەوە بۆ ڕێگرتن لە allocation ی دووبارەی ئارەی peeling بۆ هەر بەشێک. Scratch serialize ناکرێت؛ تەنها ئارەکانی build نزیکەی 26 B/keyن، لەگەڵ hash buffer نزیکەی 34 B/key.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (یان `with_key_count_and_bits`): دروستکەری فلتەری بلوومی بلۆکی 64-بایتی ڕیزکراو بۆ دروستکردنی ڕەوتی یەک‌پەڕە؛ بانگکردنی `push_hash` ڕاستەوخۆ بیتەکان دادەنێت و تەواوی ئارایەی هاش کاش ناکات، `finish()` لە کاتی داتای بۆتاژدا `None` دەگەڕێنێتەوە، بە `byte_len_for_keys` دەتوانرێت پێشوەختە ژمارەی بایتەکان بۆ دابەشکردن هەڵبسەنگێندرێت.
 
 ### پرسیار
 
@@ -147,4 +160,4 @@ interface ی کۆمەڵی تەنها پێشگری هاوبەشی `keys` و `out`
 
 خرابوونی ناوەڕۆکی پەنجەمۆر بە پشکنینی layout دۆزینەوەی ناکرێت. لای خوێندنەوە دەبێت سەرەتا crc32 ی دەرەوە پشکنین بکات، پاشان `Ref::from_parts` بانگ بکات؛ تێپەڕاندنی پشکنین لەوانەیە کلیلێکی هەبوو بە نەبوو هەڵبسەنگێنێت. ناگونجاوی layout `Error::InvalidLayout` یان `Error::LengthMismatch` دەگەڕێنێتەوە.
 
-جێبەجێکردنەکە پشت بە [libm](https://crates.io/crates/libm)، [thiserror](https://crates.io/crates/thiserror) و [ihash](https://crates.io/crates/ihash) دەبەستێت، هەموویان دەتوانن لە `no_std`دا بەکاربهێنرێن.
+جێبەجێکردنەکە پشت بە [fearless_simd](https://crates.io/crates/fearless_simd)، [libm](https://crates.io/crates/libm)، [thiserror](https://crates.io/crates/thiserror) و [ihash](https://crates.io/crates/ihash) دەبەستێت، هەموویان لە `no_std`دا کار دەکەن. کاتێک تایبەتمەندیی `std` چالاک بکرێت، `FastLocalBloom`، `FastBloom` و `Ribbon` بە `fearless_simd` خۆکارانە خێراکردنی ڤێکتەریی چەند-پلاتفۆرمی چالاک دەکەن؛ ئەگەر چالاک نەکرێت، دەگەڕێنەوە بۆ جێبەجێکردنی سکالاری.

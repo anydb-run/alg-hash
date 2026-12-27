@@ -11,13 +11,13 @@ AES රවුන්ඩ් ශ්‍රිතය මත පදනම් වූ �
 
 `ihash` මගින් 32 / 64 / 128 / 256 බිට් උපසර්ග-සුසංගත සාරාංශ, ඕනෑම දිගක ප්‍රවාහ යතුරු-ධාරාව සහ බයිට් 8ක හැෂ් වගු තත්‍වය සපයයි.
 
-ප්‍රතිදානය `x86_64`, `x86`, `aarch64`, අන්තර්ගත scalar T-table උපස්ථය ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) සහ පිරිසිදු CPU මෘදුකාංග දෛශික ([fearless_simd](https://docs.rs/fearless_simd)) අතර බිට්-වශයෙන් සමාන වේ, `#![no_std]` සහ C ABI නිර්යාත සහාය දක්වයි.
+`x86_64`、`x86`、`aarch64` ආර්කිටෙක්චර, අභ්‍යන්තර ස්කේලර් T-table පසුබිම් ක්‍රියාකාරීත්වය ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)), සහ පිරිසිදු CPU මෘදුකාංග වෙක්ටර් ([fearless_simd](https://docs.rs/fearless_simd)) අතර ප්‍රතිඵල බිටු මට්ටමින් සමාන වේ; `#![no_std]` සහ C ABI අපනයන සහාය වේ.
 
 ${ ./bench/overview.md }
 
 ## භාවිතය
 
-සම්පූර්ණ උදාහරණ මූලාශ්‍ර කේත [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) දෙස බලන්න; ධාවන අදාල කමාන්ඩ්:
+සම්පූර්ණ උදාහරණ කේතය [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) හි ඇත. ධාවන ආදේශය:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, `std` enable වන විට `std::io::Read` implement කරයි
 - `IHasher`: `new()`, `finish_u128()`, `core::hash::Hasher` ක්‍රියාත්මක කරයි
 - `IBuildHasher`: `new()`, `default()` (`std` යටතේ එක් එක් thread සඳහා අහඹු ස්වාධීන බීජයක්; `no_std` යටතේ බීජ `0` වෙත පසුබසී)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (`std` සක්‍රීය විට සපයනු ලබන අතර `new()` සහ `with_capacity(cap)` සහාය දක්වයි)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (`std` සක්‍රිය කළ විට `hashbrown` මත පදනම්ව සපයන අතර `new()` සහ `with_capacity(cap)` සහාය වේ)
 
 ### පැහැදිලි බීජ මොඩියුලය
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### පිරිසිදු මෘදුකාංග උපස්ථය සහ C අතුරුමුහුණත
 
 - `ihash::cpu` (`cpu` විශේෂාංගය අවශ්‍යයි): මූල මොඩියුලයේ සියලුම ශ්‍රිත, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (`std` අවශ්‍යයි; මූල මොඩියුලයේ `HashMapExt` / `HashSetExt` හවුලේ භාවිත වේ) සහ `cpu::seed` උප මොඩියුලය පිටපත් කරයි, තවද නිදහස් ශ්‍රිත, `Stream`, `IHasher`, `IBuildHasher` සහ බීජ සහිත එකතු කිරීම් සඳහා නිශ්චිත `fearless_simd::Level` ලබා දෙන `*_with_level`, `with_level` සහ `from_root_with_level` ඇතුල් වීම් සපයයි.
-- `ihash::c` (`c` විශේෂාංගය අවශ්‍යයි): හෙඩර් ගොනුව [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) සමඟ එකඟ වන C ABI සංකේත නිර්යාත කරයි (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` සහ අදාළ `*_seed` ඇතුල් වීම්); `cargo rustc -p ihash --release --features c --crate-type staticlib` ක්‍රියාත්මක කර ස්ථිතික පුස්තකාලයක් ගොඩනගා ගත හැක.
+- `ihash::c` (`c` විශේෂාංගය අවශ්‍ය): [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) ශීර්ෂක ගොනුවට අනුකූල C ABI සංකේත (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` සහ ඒවාට අනුරූප `*_seed` ඇතුළුම්) අපනයන කරයි; ස්ථාවර පුස්තකාලයක් ගොඩනැගීමට `cargo rustc -p ihash --release --features c --crate-type staticlib` ධාවනය කළ හැක.
 
 ## විශේෂාංග ස්විච
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - ද්වි-අර්ථ AES ඒකාබද්ධ කිරීම: සම්පාදන-කාලයේදී `AesMode` හරහා `PreXor` (`aarch64` හි native `aese + aesmc` macro fusion සහ scalar T-table) සහ `PostXor` (`x86` / `x86_64` හි native `aesenc` / `aesenclast`) XOR ඒකාබද්ධ කිරීමේ අනුපිළිවෙල වෙන්කර හඳුනාගනී; උණුසුම් ලූපයට අමතර XOR උපදෙස් එකතු නොවේ.
 - ස්ථිතික inline සහ ධාවන-කාල බෙදාහැරීම: `std` යටතේ අවශ්‍ය පරිදි `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` හෝ scalar T-table වෙත බෙදාහරියි; `x86` / `x86_64` සම්පාදන-කාලයේ `+aes,+sse2` සක්‍රීය විට, `0..=128 B` සෘජුවම inline වන අතර, `> 128 B` තවමත් ධාවන-කාල සොයාබැලීම අනුව ස්වයංක්‍රීයව පුළුල් backend වෙත උත්ශ්‍රේණි වේ.
-- Pure software vector ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` විට 64 බයිට් aligned 4×1 KiB scalar T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) භාවිතා කරයි; `129..=2048 B` විට lane 4 / 8 striping භාවිතා කරයි; `> 2048 B` විට batch-කට dual-strip group 32ක් භාවිතා කර, group 4ක 64B state slice සඳහා in-place lane 16 state rotate-advance කර register overflow ඉවත් කරයි; `>= 64 B` streaming output block 4 parallel round 3 SIMD CTR භාවිතා කරයි; [fearless_simd](https://docs.rs/fearless_simd) මත zero-platform conditional compilation dispatch භාවිතා කරයි; wide-byte lookup backends (NEON `TBL4`, AVX-512, WASM) full-table S-box භාවිතා කරයි, AVX2 / SSE4.2 `GF((2^4)^2)` composite field tower lookup භාවිතා කරයි, hardware byte shuffle නොමැති විට ස්වයංක්‍රීයව scalar T-table වෙත fallback කරයි; ප්‍රතිඵල bit-for-bit identity වේ.
+- ශුද්ධ සෆ්ට්වේර් වෛකට්（[ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)）：`<= 128 B` වලදී 64 බයිට යාමාන 4×1 KiB ස්කාලර T-තාෂල්（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）යෙදේ；`129..=2048 B` වලදී 4 / 8 පථ පටා බ්ලොක් බෙදීම යෙදේ，`> 2048 B` වලදී එක බැච් එකක 32 ක්ෂේත්‍ර ද්විපටා යුගල 4 ක්ෂේත්‍ර 64B තත්ත්ව කැපීම් ව්‍යාපාරිකව පරිවර්තනය කර 16 පථ තත්ත්ව ඉදිරි යැමෙන් පරිපාථි පිරුම් ඉවත් කරයි；`>= 64 B` ප්‍රවාහ නිකුස්ත 4 බ්ලොක් සමානාත්මක 3 වාර SIMD CTR යෙදේ；[fearless_simd](https://docs.rs/fearless_simd) මත ශුන්‍ය වේදිකා තත්ත්ව මුද්‍රණ වෙන් කිරීම，විශාල බයිට පෙරහන් බේක්-එන්ඩ්（NEON `TBL4`、AVX-512、WASM）සම්පූර්ණ S-බොක්ස් යෙදේ，AVX2 / SSE4.2 `GF((2^4)^2)` සංයුක්ත ක්ෂේත්‍ර ද්වීපාතී පෙරහන් යෙදේ，හාඩ්වේර බයිට ෆ්ලෙක්සිං නොමැති විට ස්වයංක්‍රීයව ස්කාලර T-තාෂල් ආවර්තනය වන අතර ප්‍රතිඵලය බිට්-සෑමයි.
 
 ### හැෂ් වගු තත්ත්වය සහ බීජ හුදකලා කිරීම
 
 `IHasher` ප්‍රවාහාත්මක තත්ත්වය එක් 8-බයිට් `u64` එකක් බවට සංක්ෂේප කරයි: නියත-දිග පූර්ණ සංඛ්‍යා සහ `0..=64 B` ස්ලයිස් ලේඛන සඳහා 64×64->128-බිටු සංකෝචන ගුණ කිරීමේ වේග මාර්ගය භාවිත වන අතර, `> 64 B` ස්ලයිස් ලේඛන සඳහා ප්‍රධාන AES 64-බිටු මාර්ගයට ආපසු යයි (`> 64 B` ස්ලයිස් සඳහා 128-බිටු ප්‍රතිදානයක් ලබා දෙන `finish_u128` මඟින් තත්ත්වය මත තවත් සංකෝචන ගුණ කිරීමක් සිදු කර ඉහළ 64-බිටු ජනනය කරයි).
 
-`std` සක්‍රීය විට, `IBuildHasher::default()` thread-දේශීය `RandomState` මගින් ආරම්භ කළ බීජ ස්ලොට් එකකින් ලොක්-රහිත රන් අනුපාත පියවරක් සිදු කර නැමීමෙන් එක් එක් වගුවට ස්වාධීන බීජයක් ව්‍යුත්පන්න කරයි; බයිට් 8ක තත්ත්ව පරිමාව රැක ගනිමින්ම යතුරු-හරහා/වගු-හරහා හැෂ් ගංවතුරට ඔරොත්තු දෙයි (සංසන්දනාත්මක පරීක්ෂණ සඳහා [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) බලන්න).
+`std` ඉයාල විට，`IBuildHasher::default()` ට්‍රේද්-ලොකල් `RandomState` මගින් ආරම්භ කරන ඔට්ටු ස්ලොට් වලින් ලොක්-නොමැති රන් අනුපාත පියවර ක්‍රියාත්මක කර එකතුවෙන් එක එක මේසයට ස්වාධීන ඔට්ටු ව්‍යුත්පන්න කරයි，8 බයිට තත්ත්ව ප්‍රමාණය පවත්වා ගනිමින් හරස්-කී/හරස්-මේස හාෂ් ජලාබරයට ඔරොත්තු දෙයි（සංසන්දනාත්මක පරීක්ෂණ [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) බලන්න）.
 
 ${ ./bench/detail.md }

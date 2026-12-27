@@ -11,13 +11,13 @@ Vispārīgajiem nešifrēšanas jeb vispārējiem nešifrēšanas hašiem bieži
 
 `ihash` piedāvā 32 / 64 / 128 / 256 bitu prefiksa konsekventus kopsavilkumus, jebkura garuma straumēšanas atslēgas plūsmu un 8 baitu haš tabulas stāvokli.
 
-Izvade ir bitu precīzi identiska starp `x86_64`, `x86`, `aarch64`, iebūvēto skalāro T-tabulas rezerves risinājumu ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) un tīru CPU programmatūras vektoru ([fearless_simd](https://docs.rs/fearless_simd)), atbalsta `#![no_std]` un C ABI eksportu.
+Izejums starp `x86_64`, `x86`, `aarch64`, iebūvēto skaitlisko T-tabulu rezerves risinājumu ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) un tīri programmatūras vektoru implementāciju ar CPU ([fearless_simd](https://docs.rs/fearless_simd)) ir bitu pa bitam identisks; atbalstīti ir `#![no_std]` un C ABI eksportēšana.
 
 ${ ./bench/overview.md }
 
 ## Lietošana
 
-Pilnīgs piemēra kods: [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), palašanas komanda:
+Pilnīgs piemēra kods atrodams failā [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); palaist var ar komandu:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Kāpēc jāiespējo?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; ar iespējotu `std` realizē `std::io::Read`
 - `IHasher`: `new()`, `finish_u128()`, īsteno `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (`std` režīmā – katrai šķēlei nejauša neatkarīga sēja, `no_std` režīmā – sējas `0` rezerves)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (piegādātas, aktivizējot `std`, atbalsta `new()` un `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (ja iespējots `std`, tiek nodrošināti, pamatojoties uz `hashbrown`, un atbalsta `new()` un `with_capacity(cap)`)
 
 ### Skaidras sēklas modulis
 
@@ -127,7 +127,7 @@ Iesniedzot fiksētu `u64` sēju, izsauciet atbilstošās funkcijas zem `ihash::s
 ### Tīri programmatūras rezerve un C interfeiss
 
 - `ihash::cpu` (nepieciešama īpašība `cpu`): atspoguļo visas saknes moduļa funkcijas, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (nepieciešama `std`, kopīgas saknes moduļa `HashMapExt` / `HashSetExt`) un `cpu::seed` apakšmodulis, un brīvo funkciju, `Stream`, `IHasher`, `IBuildHasher` un sēju kolekciju konstruktori sniedz `*_with_level`, `with_level` un `from_root_with_level` iešanas punktus ar norādītu `fearless_simd::Level`.
-- `ihash::c` (nepieciešama īpašība `c`): eksportē C ABI simbolus, kas sakrīt ar galvenes failu [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` un atbilstošie `*_seed` iešanas punkti), var izpildīt `cargo rustc -p ihash --release --features c --crate-type staticlib`, lai izveidotu statisko bibliotēku.
+- `ihash::c` (nepieciešama funkcija `c`): eksportē C ABI simbolus, kas atbilst galnes failam [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) — `ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` un attiecīgos ieejas punktus ar `*_seed` pielikumu; statisko bibliotēku var izveidot, izpildot komandu `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Funkciju slēdzņi
 
@@ -247,12 +247,12 @@ Turpmāk `F(x) = MixColumns(ShiftRows(SubBytes(x)))` apzīmē pilnu bez atslēga
 
 - Dubultā semantikas AES apvienojums: kompilācijas laikā caur `AesMode` atšķir `PreXor` (`aarch64` natīvais `aese + aesmc` maksa apvienojums un skalārais T-tabula) un `PostXor` (`x86` / `x86_64` natīvais `aesenc` / `aesenclast`) XOR apvienojuma secību, karais cikls neievieš papildu XOR instrukcijas.
 - Statiskā iekļaušana un darbības laika sadale: `std` režīmā pēc nepieciešamības sadala uz `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` vai skalāro T-tabulu; `x86` / `x86_64` kompilācijas laikā ieslēdzot `+aes,+sse2`, `0..=128 B` tieši iekļauj, `> 128 B` joprojām darbības laika detekcijā automātiski pārlūko uz platu aizmuguri.
-- Tīri programmatūras vektors ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` izmanto 64 baitu izlīdzinātu 4×1 KiB skalāru T-tabulu ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` izmanto 4 / 8 kanālu joslu sadalījumu, `> 2048 B` katrā 32 divju joslu sūtījumā vietas rotē 4 64 B stāvokļa šķēles, lai attiecīgi pārvilktu 16 kanālu stāvokli, novēršot reģistra pārpildi; `>= 64 B` straumes izlaide izmanto 4 bloku paralēlu 3 ritu SIMD CTR; balstīts uz [fearless_simd](https://docs.rs/fearless_simd), bez platformas nosacīta kompilācijas dispešēšanas, plaša baišu meklēšanas apakšslānis (NEON `TBL4`, AVX-512, WASM) izmanto pilnu S-kasti, AVX2 / SSE4.2 izmanto `GF((2^4)^2)` sastādīta lauka torņa meklēšanu, bez sprauda baišu sajaukšanas automātiski atgriežas pie skalārās T-tabulas, rezultāts ir bītiem bītam identisks.
+- Tīri programmatūras vektoru implementācija ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` — 64 baitu izlīdzināta 4×1 KiB skaitliskā T-tabula ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` — 4/8 ceļu joslu sadalīšana; `> 2048 B` — katrai 32 grupu partijai divas joslas lokāli rotē 4 grupas pa 64 B stāvokļa šķēlumus, virzot 16 ceļu stāvokli, lai novērstu reģistru pārplūšanu; `>= 64 B` — straumes izvade ar 4 paralēliem blokiem un 3 SIMD CTR kārtām; pamatā izmantotā [fearless_simd](https://docs.rs/fearless_simd) bez platformas nosacījumu kompilācijas, plašo baitu tabulas meklēšanas aizmugures risinājumi (NEON `TBL4`, AVX-512, WASM) izmanto pilnu S-box tabulu, AVX2 / SSE4.2 izmanto `GF((2^4)^2)` kompleksā lauka hierarhisko tabulas meklēšanu; ja nav aparatūras baitu pārkārtošana, tiek automātiski pāriet uz skaitlisko T-tabulu, rezultāti bitu pa bitam identiski.
 
 ### Haša tabulas stāvoklis un sēju izolācija
 
 `IHasher` saklausa straumes stāvokli vienā 8 oktetu `u64`: fiksēta garuma veseli skaitļi un `0..=64 B` šķēlumu rakstīšana izmanto 64×64->128 bitu saklaušanas reizināšanas ātro ceļu, `> 64 B` šķēlumu rakstīšana atgriežas pie galvenās AES 64 bitu ceļa (128 bitu izvades `finish_u128` vēlreiz saklausa stāvokli reizināšanā, lai iegūtu augšējos 64 bitus).
 
-Aktivizējot `std`, `IBuildHasher::default()` no šķēles lokālā `RandomState` inicializētās sēju vietas veic bez slēdzeņu zelta proporcijas soli un saklausa, lai atvasinātu katrai tabulai neatkarīgu sēju, saglabājot 8 oktetu stāvokļa tilpumu, vienlaikus aizsargājot pret atslēgu/tabulu haša plūdiem (salīdzinošos testus skatīt [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Ja iespējots `std`, `IBuildHasher::default()` no pavedienu lokālās `RandomState` inicializētas sēklas vietas bez bloķēšanas veic zelta proporcijas soli un, to sametinot, ģenerē katrai tabulai neatkarīgu sēklu, tādējādi saglabājot 8 baitu stāvokļa apjomu un vienlaikus aizsargājot pret hash plūdiem, kas aptver vairākas atslēgas un tabulas (salīdzinošs tests atrodams failā [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

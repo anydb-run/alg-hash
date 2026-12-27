@@ -11,13 +11,13 @@
 
 `ihash` دایجێستی هاوتای پێشگری 32 / 64 / 128 / 256 بیت، کلیلستریمی ستریمکراو بە درێژیی دڵخواز و دۆخی خشتەی هاش بە 8 بایت پێشکەش دەکات.
 
-دەرچوون لە نێوان `x86_64`، `x86`، `aarch64`، پاشەکەوتی خشتەی T ی سکالاری ناوەکی ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) و ڤێکتەرەکانی سۆفتوێری CPU ی خاڵی ([fearless_simd](https://docs.rs/fearless_simd)) بیت بە بیت یەکسانە، پشتگیری `#![no_std]` و هەناردەکردنی C ABI دەکات.
+دەرکەوتن لە نێوان `x86_64`، `x86`، `aarch64`، پشتیوانی T-tableی سکلاری ناوخۆیی ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) و ڤێکتەری نەرمەکاڵای خاوینی CPU ([fearless_simd](https://docs.rs/fearless_simd)) لەڕووی بیتی بەتەواوی یەکسانە، پشتگیری `#![no_std]` و دەرکردنی C ABI دەکات.
 
 ${ ./bench/overview.md }
 
 ## بەکارهێنان
 
-کۆدی نموونەی تەواو لە [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) دا دەبینیتەوە، فەرمانی جێبەجێکردن:
+کۆدی نموونەی تەواو لە [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) ببینە، فەرمانی جێبەجێکردن:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`:`Stream::new(data)`، `Stream::from_root(root)`، `root()`، `position()`، `seek(pos)`، `fill(out)`، `xor_keystream(buf)`، بە چالاککردنی `std`، `std::io::Read` جێبەجێ دەکات
 - `IHasher`: `new()`، `finish_u128()`، جێبەجێکردنی `core::hash::Hasher`
 - `IBuildHasher`: `new()`، `default()` (لەژێر `std` سیدی سەربەخۆی هەر تێرد بە شێوەی هەڵکەوتە، لەژێر `no_std` دەگەڕێتەوە بۆ سیدی `0`)
-- `HashMap<K, V>`، `HashSet<T>`، `HashMapExt`، `HashSetExt` (لە کاتی چالاککردنی `std` پێشکەش دەکرێن، پشتگیری `new()` و `with_capacity(cap)` دەکەن)
+- `HashMap<K, V>`، `HashSet<T>`، `Entry`، `OccupiedEntry`، `VacantEntry`، `HashMapExt`، `HashSetExt` (کاتێک `std` چالاک کرابێت، لەسەر بنەمای `hashbrown` دابین دەکرێت، پشتگیری `new()` و `with_capacity(cap)` دەکات)
 
 ### مۆدیوولی سیدی ڕوون
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### پاشەکەوتی نەرمەواڵەی خاو و ڕووکاری C
 
 - `ihash::cpu` (پێویستی بە تایبەتمەندی `cpu` هەیە): هەموو فەنکشنەکانی مۆدیولی ڕەگ، `Stream`، `IHasher`، `IBuildHasher`، `HashMap` / `HashSet` (پێویستی بە `std` هەیە، `HashMapExt` / `HashSetExt` ی مۆدیولی ڕەگ هاوبەش دەکات) و ژێرمۆدیولی `cpu::seed` ئاوێنە دەکات، و بۆ فەنکشنە ئازادەکان، `Stream`، `IHasher`، `IBuildHasher` و دروستکەرانی کۆمەڵەی سیددار شوێنەکانی چوونەژوورەوەی `*_with_level`، `with_level` و `from_root_with_level` پێشکەش دەکات بۆ دیاریکردنی `fearless_simd::Level`.
-- `ihash::c` (پێویستی بە تایبەتمەندی `c` هەیە): هێماکانی C ABI ی هاوتا لەگەڵ هێدەری [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) هەناردە دەکات (`ihash_hash32`، `ihash_hash64`، `ihash_hash128`، `ihash_hash128_out`، `ihash_hash256`، `ihash_hash_xof`، `ihash_xor_stream` و شوێنەکانی `*_seed` ی هاوتا)، دەتوانرێت کتێبخانەی ستاتیک بە `cargo rustc -p ihash --release --features c --crate-type staticlib` ببەستێت.
+- `ihash::c` (پێویستی بە تایبەتمەندیی `c` هەیە): هێماکانی C ABI کە لەگەڵ فایلی سەر [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) یەکسانن دەردەکات (`ihash_hash32`، `ihash_hash64`، `ihash_hash128`، `ihash_hash128_out`، `ihash_hash256`، `ihash_hash_xof`، `ihash_xor_stream` و ڕەوتە هەمان `*_seed`)، دەتوانیت `cargo rustc -p ihash --release --features c --crate-type staticlib` جێبەجێ بکەیت بۆ دروستکردنی کتێبخانەیەکی ستاتیک.
 
 ## سوویچی تایبەتمەندییەکان
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - یەکخستنی AES ی دوو-واتایی: لە کاتی کۆمپایل بە `AesMode` جیاکرێتەوە لە نێوان `PreXor` (یەکخستنی ماکرۆی ڕەسەنی `aese + aesmc` لە `aarch64` و خشتەی T ی سکالار) و `PostXor` (ڕیزبەندی یەکخستنی XOR ی ڕەسەنی `aesenc` / `aesenclast` لە `x86` / `x86_64`)، خولی گەرم هیچ فەرمانی XOR ی زیادە ناخاتە ناوەوە.
 - inline ی ستاتیک و دیسپاچکردنی سەردەمی جێبەجێکردن: لەژێر `std` بەپێی پێویست بۆ `AVX-512F + VAES`، `AVX2 + VAES`، `AVX + AES`، `SSE2 + AES`، `ARMv8 AES + NEON` یان خشتەی T ی سکالار دیسپاچ دەکات؛ کاتێک `x86` / `x86_64` لە کاتی کۆمپایل `+aes,+sse2` چالاک دەکەن، `0..=128 B` ڕاستەوخۆ inline دەبێت، `> 128 B` هێشتا بەپێی دۆزینەوەی سەردەمی جێبەجێکردن خۆکارانە بۆ بەکئێندی فراوانتر بەرز دەبێتەوە.
-- ڕەنگەیی خاوەن ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` بە تابلۆی T سکیلاری 4×1 KiB ڕاستکراو بۆ 64 بایت ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs))؛ `129..=2048 B` بە بلۆککردنی ژەندەی 4 / 8 ڕێ؛ `> 2048 B` هەر پۆلێک 32 گروپی ژەندەی دووتەنکی بۆ 4 گروپی بڕی بارودۆخی 64B لە شوێنی خۆدا ڕوومەین دەکرێن بۆ ڕەوانەی 16 ڕێی بارودۆخ بۆ لابردنی تێکەڵکاری ڕێجیستەر؛ `>= 64 B` دەرئەنجامی ئاراستەیی بە 4 بلۆکی هاوکات 3 گەردوونی SIMD CTR؛ بە بنەمای [fearless_simd](https://docs.rs/fearless_simd) دابەشکەری کۆدنووسینی شەرتیی بەبێ پێوەندی پلاتفۆرم، پشتەوەی هەڵسەنگاندنی بایتی بەرپەنج (NEON `TBL4`، AVX-512، WASM) بە تابلۆی تەواوی S-box، AVX2 / SSE4.2 بە هەڵسەنگاندنی تابلۆی وێسی GF((2^4)^2) ناوەندگەی ڕەوت، کاتێک ڕوومەینی بایتی ڕووکار نییە، بەخۆیی گەڕانەوە بۆ تابلۆی T سکیلاری، ئەنجامەکان بیت بە بیت یەکسانە.
+- ڤێکتەری نەرمەکاڵای خاوین ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): بۆ `<= 128 B`، T-tableی سکلاری 4×1 KiB لەسەر ڕەوتکردنی 64 بایت بەکاردێت ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs))؛ بۆ `129..=2048 B`، بلۆکبەندیی نوارە 4 / 8 ڕێڕەوەکان بەکاردێت؛ بۆ `> 2048 B`، هەر پڕۆسەیەک 32 گروپی دووانە نوار، 4 گروپی تۆمی دۆخی 64B لەخۆی دەسووڕێنێتەوە بۆ خستەڕووی 16 ڕێڕەوی دۆخ بۆ سڕینەوەی تاشینی ڕیجستەر؛ بۆ دەرچوونی ڕەوتی `>= 64 B`، 4 بلۆکی هاوکاتی 3 خولی SIMD CTR بەکاردێت؛ بە بنەمای [fearless_simd](https://docs.rs/fearless_simd) دابەشکاریی بێمەرجی کۆمپایلکردنی پلاتفۆرمی سفر، لایەنی دواوەی گەڕانی بایتی پان (NEON `TBL4`، AVX-512، WASM) S-boxی تەواوی خشتە بەکاردەهێنێت، AVX2 / SSE4.2 خشتەبڕینی تۆڕی کۆمەڵەی `GF((2^4)^2)` بەکاردەهێنێت، کاتێک هاردوێری گۆڕینی بایت نەبێت، بە خۆکار دەگەڕێتەوە بۆ T-tableی سکلاری، ئەنجامەکان بیت‌بەبیت یەکسانن.
 
 ### دۆخی خشتەی هاش و جیاکردنەوەی سید
 
 `IHasher` دۆخی شەپۆلی بۆ یەک `u64` ی 8 بایتی پەستێن دەکات: نووسینی ژمارەی درێژی جێگیر و پارچەی `0..=64 B` بە ڕێگای خێرای لێکدانی پێچراوەی 64×64->128 دەڕوات، نووسینی پارچەی `> 64 B` دەگەڕێتەوە بۆ ڕێگای سەرەکی AES ی 64 بیتی (دەرچوونی 128 بیتی `finish_u128` جارێکی تر لێکدانی پێچراوە لەسەر دۆخ ئەنجام دەدات بۆ دروستکردنی 64 بیتی بەرز).
 
-لە کاتی چالاککردنی `std`، `IBuildHasher::default()` لە شوێنی سیدی پێشوەختە لە `RandomState` ی ناوخۆیی تێردەوە دەست پێدەکات، هەنگاوی ڕێژەی زێڕینی بێ قفڵ جێبەجێ دەکات و بە پێچانەوە سیدی سەربەخۆی هەر خشتە دەردەهێنێت؛ ئەمە لە کاتی پاراستنی قەبارەی دۆخی 8 بایت، بەرگری دەکات بەرامبەر لافاوی هاشی نێوان کلیلەکان/خشتەکان (تاقیکردنەوەی بەرامبەر لە [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) ببینە).
+کاتێک `std` چالاک بێت، `IBuildHasher::default()` لە شوێنی تۆوی دانیشتنی کە لەلایەن `RandomState`ی ناو ئەرگۆنەوە دەستپێکراوە، هەنگاوی ڕێژەی زێڕین بێقوفڵ جێبەجێ دەکات و بە کۆکردنەوە دەرەهاوی تۆوی سەربەخۆی هەر خشتەیەک، لەکاتێکدا قەبارەی دۆخەکە 8 بایت دەمێنێتەوە، بەرەوڕووی تەڕەواوای هاشی نێوان کلیل/نێوان خشتە (بۆ تاقیکردنەوەی بەراوردی، بڕوانە [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

@@ -30,6 +30,18 @@ Ingen afhængighed af `std`, kun `alloc`. Filteret er ikke selvbeskrivende: desk
 
 <!-- BENCH:END -->
 
+### Sammenligning af tværplatform-baseret vektoracceleration
+
+Målt på Apple M2 Max med `cargo +nightly bench -p xor_filter --bench simd` (262144 nøgler, 100.000 forespørgsler; alle resultater for vektor- og skalarveje er fuldstændig identiske):
+
+- `FastLocalBloom` træf: skalar 197,35 M forespørgsler/s, vektor 368,69 M forespørgsler/s, batch 405,07 M forespørgsler/s
+- `FastLocalBloom` miss: skalar 72,76 M forespørgsler/s, vektor 379,43 M forespørgsler/s, batch 429,46 M forespørgsler/s
+- `Ribbon` 7 bits træf: skalar 22,09 M forespørgsler/s, vektor 93,79 M forespørgsler/s, batch 110,89 M forespørgsler/s
+- `Ribbon` 7 bits miss: skalar 22,57 M forespørgsler/s, vektor 93,92 M forespørgsler/s, batch 112,53 M forespørgsler/s
+- `Ribbon` 8 bits træf: skalar 26,56 M forespørgsler/s, vektor 175,78 M forespørgsler/s, batch 247,82 M forespørgsler/s
+- `Ribbon` 8 bits miss: skalar 26,70 M forespørgsler/s, vektor 175,50 M forespørgsler/s, batch 253,93 M forespørgsler/s
+- `Bf8` batch-probe: træf 1046,87 M forespørgsler/s, miss 982,24 M forespørgsler/s
+
 "Præhash" betyder, at input allerede er `ihash::hash64`'s `u64`; filteret udfører kun én bitrotation efter seed og beregner ikke en fuldstændig hash. Sammenlign med `xorf` og `xorfilter-rs` i denne rækkesøjle — alle tre måler kun selve filteret. "ihash key" inkluderer hash-omkostningen pr. nøgle og repræsenterer det end-to-end forbrug fra rå nøglebytes ind i filteret.
 
 Forespørgselsstien har pr. nøgle fast 3 fingeraftrykslæsninger, 3 XOR og én sammenligning — ingen grene. 4-vejs batch-forespørgsel fletter de 12 læsninger sammen og er ca. 10% hurtigere end enkeltvis, når små partitioner ligger i L1.
@@ -91,6 +103,7 @@ Den samme nøgle skal bruge den samme hash-funktion ved både skrivning og fores
 - `Bf8::from_sorted_hashes(&hashes)`: kræver strengt stigende rækkefølge, undgår sortering og kopi — egnet til SST-opbygningsfasen hvor hashes allerede er sorterede.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: genopbygger et owned filter fra kallerens deskriptor og fingeraftryk. Kalleren skal først verificere den ydre crc32 og længde.
 - `Scratch::with_capacity(key_n)` reserverer genbrugelig midlertidig plads. `from_keys_with`, `try_from_hashes_with` og `from_sorted_hashes_with` genbruger samme midlertidige plads og undgår gentaget allokering af peeling-arrayet pr. partition. Midlertidig plads serialiseres ikke; rene opbygningsarray er ca. 26 B/nøgle, inklusive hashbuffer ca. 34 B/nøgle.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (eller `with_key_count_and_bits`): En blokbaseret Bloom-filter-bygger beregnet til strømmende, éngen-gennem-bygning med 64-bytesjustering; kald af `push_hash` sætter bits direkte uden at cache det komplette hash-array, `finish()` returnerer `None` ved tom input, og `byte_len_for_keys` kan bruges til at estimere antallet af tildelte bytes på forhånd.
 
 ### Forespørgsler
 
@@ -147,4 +160,4 @@ Binary Fuse-opbygning kan fejle ved ekstreme inputs og returnerer `Error::BuildF
 
 Korruption i fingeraftryksindhold kan ikke opdages via layout-verifikation. Læsesiden skal først verificere den ydre crc32, derefter kalde `Ref::from_parts`; springer verificeringen over kan eksisterende nøgler misjudges som fraværende. Inkonsekvent layout returnerer `Error::InvalidLayout` eller `Error::LengthMismatch`.
 
-Implementeringen afhænger af [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) og [ihash](https://crates.io/crates/ihash), alle `no_std`-kompatible.
+Implementeringen afhænger af [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) og [ihash](https://crates.io/crates/ihash), alle understøtter `no_std`. Når `std`-feature't er aktiveret, aktiveres tværplatform-baseret vektoracceleration automatisk for `FastLocalBloom`, `FastBloom` og `Ribbon` via `fearless_simd`; ellers falder der tilbage på skalarimplementation.

@@ -30,6 +30,18 @@ Ikkje avhengig av `std`, berre `alloc`. Filteret er ikkje sjølvskildrande: desk
 
 <!-- BENCH:END -->
 
+### Samanlikning av vektorakselerasjon på tvers av plattformar
+
+Testa på Apple M2 Max med `cargo +nightly bench -p xor_filter --bench simd` (262 144 nøklar, 100 000 førespurnader; resultata frå alle vektor- og skalare stiar er heilt identiske):
+
+- `FastLocalBloom` treff: skalar 197.35 M query/s, vektor 368.69 M query/s, batch 405.07 M query/s
+- `FastLocalBloom` mistanntreff: skalar 72.76 M query/s, vektor 379.43 M query/s, batch 429.46 M query/s
+- `Ribbon` 7-bitars treff: skalar 22.09 M query/s, vektor 93.79 M query/s, batch 110.89 M query/s
+- `Ribbon` 7-bitars mistanntreff: skalar 22.57 M query/s, vektor 93.92 M query/s, batch 112.53 M query/s
+- `Ribbon` 8-bitars treff: skalar 26.56 M query/s, vektor 175.78 M query/s, batch 247.82 M query/s
+- `Ribbon` 8-bitars mistanntreff: skalar 26.70 M query/s, vektor 175.50 M query/s, batch 253.93 M query/s
+- `Bf8` batchsondering: treff 1046.87 M query/s, mistanntreff 982.24 M query/s
+
 «Førehash» tyder at inndataa alt er ein `u64` frå `ihash::hash64`; filteret gjer berre éin bitrotasjon etter seed og reknar ikkje ut heile hashen på nytt. Når du samanliknar med `xorf` og `xorfilter-rs`, sjå på denne rada; alle tre måler berre sjølve filteret. «ihash key» omfattar hash-kostnaden for kvar nøkkel og viser ende-til-ende-tida frå rå nøkkelbyte til filteret.
 
 Spørjestien har alltid 3 fingeravtrykkslesingar, 3 XOR og éi samanlikning per nøkkel, utan forgreiningar. 4-vegs batch-spørjing flettar saman 12 lesingar og er om lag 10 % raskare enn spørjing éin for éin når små partisjonar ligg i L1.
@@ -91,6 +103,7 @@ Same nøkkel må bruke same hashfunksjon både ved skriving og spørjing. Nøkke
 - `Bf8::from_sorted_hashes(&hashes)`: krev strengt aukande rekkjefølgje, sparer sortering og kopiering, og passar for hash som alt er ordna i SST-byggjefasen.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: byggjer opp att ein owned filter frå deskriptoren og fingeravtrykka som kallaren eig. Kallaren må først validere den ytre crc32-en og lengda.
 - `Scratch::with_capacity(key_n)` førehandstildeler eit gjenbrukbart scratch-område. `from_keys_with`, `try_from_hashes_with` og `from_sorted_hashes_with` brukar same scratch-område om att, slik at peeling-arrayet ikkje blir tildelt på nytt for kvar partisjon. Scratch-området blir ikkje serialisert; rein byggje-array er om lag 26 B/key, med hash-buffer om lag 34 B/key.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (eller `with_key_count_and_bits`): ein byggjar for 64-byte-justerte, blokkvise Bloom-filter, laga for strømbasert éinpasskonstruksjon; kallar på `push_hash` set bitar direkte utan å bufre ei heilskapleg hashtabell, `finish()` returnerer `None` ved tomt inndata, og `byte_len_for_keys` kan brukast til å estimere det nødvendige talet på byte på førehand.
 
 ### Spørjing
 
@@ -147,4 +160,4 @@ Binary Fuse-bygging kan feile ved ekstreme inndata og returnerer `Error::BuildFa
 
 Skadd fingeravtrykksinnhald kan ikkje oppdagast med layout-validering. Lesesida må først validere den ytre crc32-en og deretter kalle `Ref::from_parts`; om ein hoppar over valideringa, kan ein nøkkel som finst, bli feilaktig vurdert til å ikkje finst. Uoverensstemmande layout returnerer `Error::InvalidLayout` eller `Error::LengthMismatch`.
 
-Implementasjonen er avhengig av [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) og [ihash](https://crates.io/crates/ihash), og alle kan brukast saman med `no_std`.
+Implementasjonen er avhengig av [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) og [ihash](https://crates.io/crates/ihash); alle kan brukast i `no_std`. Når `std`-funksjonaliteten er aktivert, aktiverer `FastLocalBloom`, `FastBloom` og `Ribbon` automatisk vektorakselerasjon på tvers av plattformar gjennom `fearless_simd`; elles fell dei tilbake på skalare implementasjonar.

@@ -11,13 +11,13 @@ Hashên ne-krîptografîk ên giştî bi gelemperî bi du cûre kompromîsên en
 
 `ihash` dîjestên pêşgir-lihevhatî yên 32 / 64 / 128 / 256 bit, herrika kilîdê ya herikbar a bi dirêjahiya keyfî û rewşa tabloya hashê ya 8 baytî pêşkêş dike.
 
-Derketina di navbera `x86_64`, `x86`, `aarch64`, bexerê skalarê T-table-yê bûnî ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) û vektora nermalawî ya CPU-yê ([fearless_simd](https://docs.rs/fearless_simd)) de bit-bi-bit wekhev e; piştgirî dide `#![no_std]` û berdana C ABI.
+Di navbera `x86_64`, `x86`, `aarch64`, paşxaneya T-table ya skaler a hundirîn ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) û vektorên nermalavî yên tenê CPU ([fearless_simd](https://docs.rs/fearless_simd) de, bi awayekî bit-bi-bit wekhev e; `#![no_std]` û derxistina C ABI jî piştgirî dike.
 
 ${ ./bench/overview.md }
 
 ## Bikaranîn
 
-Koda mînakî ya temam li [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) bibînin; fermana meşandinê:
+Ji bo nimûneya koda temam, binêre [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); fermana xebitandinê:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, dema `std` hatiye vekirin `std::io::Read` pêk tîne
 - `IHasher`: `new()`, `finish_u128()`, `core::hash::Hasher` tê pêk anîn
 - `IBuildHasher`: `new()`, `default()` (li `std` wek toha rasthatinî ya serxwebûn a her helûyî, li `no_std` vegera tohê `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (dema `std` vebe tê dayîn, piştgirî dide `new()` û `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (dema `std` were çalak kirin, li ser bingeha `hashbrown` tê peyda kirin û `new()` û `with_capacity(cap)` piştgirî dike)
 
 ### Modula tova eşkere
 
@@ -127,7 +127,7 @@ Dema toha `u64` a diyarkirî tê dayîn, fonksiyonên li jêr `ihash::seed` bixw
 ### Paşverûya nermalava tenê û navrûna C
 
 - `ihash::cpu` (pêdivî bi taybetmendiya `cpu`): wek modûla kokê hemû fonksiyon, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (pêdivî bi `std`, parve dike `HashMapExt` / `HashSetExt` ya modûla kokê) û modûla `cpu::seed`, û ji bo fonksiyonên azad, `Stream`, `IHasher`, `IBuildHasher` û çêkirina komên bi-toh, deriyên `*_with_level`, `with_level` û `from_root_with_level` ên `fearless_simd::Level` a diyarkirî dide.
-- `ihash::c` (pêdivî bi taybetmendiya `c`): nîşanên C ABI yên wek sereke [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) derdixe (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` û deriyên `*_seed` ên li hev), dikare `cargo rustc -p ihash --release --features c --crate-type staticlib` bixwîne da ku pirtûka statîk çêbike.
+- `ihash::c` (taybetmendiya `c` pêwîst e): nîşanên C ABI yên li gorî pelê serî [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) derdixe (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` û xalên destpêkê yên têkildar ên `*_seed`); ji bo avakirina pirtûkeke statîk, pêk bîne: `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Kilîtên taybetmendiyê
 
@@ -247,12 +247,12 @@ Nîvê bilind ê 256-bit `hi` bi cûreya domdar a dema-kombînê `const HI: bool
 
 - Hevbeşa du-wateyî ya AES: Di dema kombînê bi `AesMode` `PreXor` (yê `aarch64` donexware `aese + aesmc` makro-hevbeş û skalar T-table) û `PostXor` (yê `x86` / `x86_64` donexware `aesenc` / `aesenclast`) rêza cud-bihev-hevbeşiyê ji hev cuda dike, berdana germ emirên cud-bihev zêde nake.
 - Navxweyî-ya statîk û belavbûna dema-gerandê: Li `std` bi hewceyî ber `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` an skalar T-table tê; gava `x86` / `x86_64` dema kombînê `+aes,+sse2` vebe, `0..=128 B` rasterast navxweyî dibin, `> 128 B` hîn jî bi lê-gera dema-gerandê bi-xweber hêsil dike ber peyva-ber bi-firehtir.
-- Vektora nirxînî ya nermalawî ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu))：`<= 128 B` T-çavkanîya skalar a 4×1 KiB ya pîvana hevwext a 64-byte ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) bi kar tîne；`129..=2048 B` parçkirina bandên 4 / 8-rêyî bi kar tîne, `> 2048 B` di her lotikê de 32 cot-band li hember 4 kunciyên rewşê 64B ji cihê xwe pergalên 16-rêyî dixe da ku zêdebûna qeydekan were birîn；`>= 64 B` derxistina rêyî 4 blokên paralel 3 carane SIMD CTR bi kar tîne；li ser [fearless_simd](https://docs.rs/fearless_simd) belavkirina derxistinê ya şertî ya serê platformê ya sifir, paşxaneya çavkanîbûna byte-an berfireh (NEON `TBL4`, AVX-512, WASM) S-box-a tevahî-çavkanîyê bi kar tîne, AVX2 / SSE4.2 çavkanîbûna stûnî ya navbêndiya tevlihev `GF((2^4)^2)` bi kar tîne, dema ku mixkirina byte-an a donerimî tune be xweber vedigere T-çavkanîya skalar, encam di her bitê de wekhev in.
+- Vektorên nermalavî yên tenê ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): ji bo `<= 128 B`, T-table ya skaler a 4×1 KiB bi hevrêzkirina 64-bytean tê bikaranîn ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); ji bo `129..=2048 B`, parçekirina şerîta 4/8 rêyan tê bikaranîn; ji bo `> 2048 B`, her komeke 32 koman bi du şerîtan, 4 komekên rewşên 64B bi awayekî cihî diguherînin û 16 rêyên rewşê pêş ve dibin da ku zêdebûna registeran derbas bikin; ji bo derxistina herikînê ya `>= 64 B`, 4 blok bi awayekî paralel 3 dorên SIMD CTR pêk tînin. Li ser bingeha [fearless_simd](https://docs.rs/fearless_simd), şertên platformê bêyî şertan tên belavkirin: paşxaneyên lêgerîna tabloyê yên byte-fireh (NEON `TBL4`, AVX-512, WASM) S-box-a tabloya temam bi kar tînin; AVX2 / SSE4.2 tabloya heyrane ya qada hevedudanî ya `GF((2^4)^2)` bi kar tînin; dema ku veguhastina bytean a hardwareyî tune be, bi awayekî xweber vedigere T-table ya skaler, û encam bi awayekî bit-bi-bit yek e.
 
 ### Rewşa rexga hashê û ji-vekirina tohan
 
 `IHasher` rewşa herikî dide nav yek `u64` a 8-baytê: lê-dana hejmarên diyarkirî û tomanên `0..=64 B` bi riya bilez a hevgirtina 64×64->128-bit diçe, lê-dana tomanên `> 64 B` dîsa vegera riya AES 64-bit ya sereke (128-bit derketin `finish_u128` rewşê carekê din hevgirtina zêdekirinê dike da ku 64 bitên bilind çêbike).
 
-Gava `std` vebe, `IBuildHasher::default()` ji tohê ku ji `RandomState` ya xal-her-helûyî destpêkê kirî bi-ber-gera zêr-rêjeya bê-qelq dike û toha serxwebûn a her-rexgê derdixe, bi parastina mezinahiya 8-baytê rewşê di heman demê de dij-xûnê hashê nav-toh/nav-rexgê direve (lê-gera berawirdî li [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Dema `std` were çalak kirin, `IBuildHasher::default()` ji cihê tombilka tomarkirina tohumê yê ku bi `RandomState` ya herikîna têkildar hatiye destpêkirin, bêyî kilît gavên rêjeya zêrîn pêk tîne û ji bo her tabloyê tohumekî serbixwe ji wê derdixe; bi vê yekê, di heman demê de ku mezinahiya rewşê 8 bytean dimîne, li dijî herikîna zêde ya hashê di navbera mifteyan û tabloyan de diparêze (ji bo testên berawirdkirinê, binêre [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

@@ -11,13 +11,13 @@
 
 `ihash` ផ្តល់សេចក្តីសង្ខេបដែលមានភាពស៊ីគ្នាតាមបុព្វបទ 32 / 64 / 128 / 256 ប៊ីត, លំហូរកូនសោប្រវែងបំពាន និងស្ថានភាពតារាងហាស 8 បៃ។
 
-លទ្ធផលគឺស្មើគ្នាប៊ីតទល់ប៊ីតរវាង `x86_64`、`x86`、`aarch64`、T-table ស្កាឡាជំនួសដែលភ្ជាប់ក្នុង ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) និងវ៉ិចទ័រផ្នែកទន់ CPU សុទ្ធ ([fearless_simd](https://docs.rs/fearless_simd)) គាំទ្រ `#![no_std]` និងការនាំចេញ C ABI។
+លទ្ធផលស្មើគ្នាតាមប៊ីតរវាង `x86_64`、`x86`、`aarch64`、ការគាំទ្របម្រុង T-table ស្កាលែរក្នុងខ្លួន（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）និងវ៉ិចទ័រសូហ្វវែរ CPU សុទ្ធ（[fearless_simd](https://docs.rs/fearless_simd)） គាំទ្រ `#![no_std]` និងការនាំចេញ C ABI។
 
 ${ ./bench/overview.md }
 
 ## ការប្រើប្រាស់
 
-Complete example code ចុះពិគ្រោះ [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), ពាក្យបញ្ជា ដំណើរការ:
+កូដឧទាហរណ៍ពេញលេញសូមមើល [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) ដោយប្រើបញ្ជាដំណើរការ៖
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`៖ `Stream::new(data)` `Stream::from_root(root)` `root()` `position()` `seek(pos)` `fill(out)` `xor_keystream(buf)` ពេល enable `std` implement `std::io::Read`
 - `IHasher`: `new()`, `finish_u128()`, implement `core::hash::Hasher`
 - `IBuildHasher`៖ `new()`、`default()` (នៅក្រោម `std` គឺគ្រាប់ពូជឯករាជ្យចៃដន្យផ្ដល់ឱ្យរាល់ thread, នៅក្រោម `no_std` ត្រឡប់ទៅគ្រាប់ពូជ `0`)
-- `HashMap<K, V>`、`HashSet<T>`、`HashMapExt`、`HashSetExt` (ផ្តល់ជូននៅពេលបើក `std` គាំទ្រ `new()` និង `with_capacity(cap)`)
+- `HashMap<K, V>`、`HashSet<T>`、`Entry`、`OccupiedEntry`、`VacantEntry`、`HashMapExt`、`HashSetExt`（នៅពេលបើក `std` ផ្តល់ដោយផ្អែកលើ `hashbrown` គាំទ្រ `new()` និង `with_capacity(cap)`）
 
 ### module ពូជច្បាស់លាស់
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### fallback សូហ្វវែរសុទ្ធ និងចំណុចប្រទាក់ C
 
 - `ihash::cpu` (ត្រូវការ feature `cpu`)៖ ឆ្លុះអនុគមន៍ទាំងអស់នៃម៉ូឌុលឫស `Stream`、`IHasher`、`IBuildHasher`、`HashMap` / `HashSet` (ត្រូវការ `std` ចែករំលែក `HashMapExt` / `HashSetExt` របស់ម៉ូឌុលឫស) និងម៉ូឌុលរង `cpu::seed` ព្រមទាំងផ្តល់ច្រកចូល `*_with_level`、`with_level` និង `from_root_with_level` ដែលកំណត់ `fearless_simd::Level` សម្រាប់អនុគមន៍សេរី `Stream`、`IHasher`、`IBuildHasher` និងការសាងសង់សំណុំដែលមានគ្រាប់ពូជ។
-- `ihash::c` (ត្រូវការ feature `c`)៖ នាំចេញសញ្ញា C ABI ដែលស្របគ្នានឹងឯកសារក្បាល [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`、`ihash_hash64`、`ihash_hash128`、`ihash_hash128_out`、`ihash_hash256`、`ihash_hash_xof`、`ihash_xor_stream` និងច្រកចូល `*_seed` ដែលត្រូវគ្នា) អាចដំណើរការ `cargo rustc -p ihash --release --features c --crate-type staticlib` ដើម្បីសាងសង់បណ្ណាល័យស្តាទិក។
+- `ihash::c`（ត្រូវការលក្ខណៈ `c`）៖ នាំចេញសញ្ញា C ABI ស្របតាមឯកសារមេ [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h)（`ihash_hash32`、`ihash_hash64`、`ihash_hash128`、`ihash_hash128_out`、`ihash_hash256`、`ihash_hash_xof`、`ihash_xor_stream` និងចំណុចចូល `*_seed` ដែលត្រូវគ្នា） អាចប្រើ `cargo rustc -p ihash --release --features c --crate-type staticlib` ដើម្បីសង់បណ្ណាល័យស្ថិតិ។
 
 ## ការបិទបើក feature
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - ការរួមបញ្ចូល AES អត្ថន័យពីរ៖ ពេលបង្កើតកូដប្រើ `AesMode` បែងចែកលំដាប់រួមបញ្ចូល XOR រវាង `PreXor` (`aarch64` រួមបញ្ចូល macro ដើម `aese + aesmc` និង T-table ស្កាឡា) និង `PostXor` (`x86` / `x86_64` ដើម `aesenc` / `aesenclast`) ដោយរង្វិលជុំក្តៅមិនបញ្ចូលសេចក្តីណែនាំ XOR បន្ថែម។
 - Static inline និងការចែកចាយពេលដំណើរការ៖ នៅក្រោម `std` ចែកចាយតាមតម្រូវការទៅ `AVX-512F + VAES`、`AVX2 + VAES`、`AVX + AES`、`SSE2 + AES`、`ARMv8 AES + NEON` ឬ T-table ស្កាឡា; `x86` / `x86_64` នៅពេលបើក `+aes,+sse2` ពេលបង្កើតកូដ `0..=128 B` inlining ដោយផ្ទាល់ `> 128 B` នៅតែធ្វើឱ្យប្រសើរឡើងដោយស្វ័យប្រវត្តិតាមការរកឃើញពេលដំណើរការទៅ backend ធំទូលាយជាង។
-- Vector កូដកម្មសុទ្ធ ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu))៖ `<= 128 B` ប្រើ T-table មក្តា 4×1 KiB ដែលមាន alignment 64 បាយត ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs))៖ `129..=2048 B` ប្រើការបែងចែកគ្រាប់ត្រាម 4 / 8 លំនាប ចំណែង `> 2048 B` ដំណើរការក្នុងជញ្ជា 32 ក្បួន double-stripe ទៅលើ 4 ក្បួន 64B ផ្នែក state ដើម្បី rotate in-place ជំរុញ 16 លំនាប state ដើម្បីលុបបំបាត់ការហៀរ register៖ `>= 64 B` streaming output ប្រើ 4 ប្លុក song song 3 ជុំ SIMD CTR៖ ដើម្បី [fearless_simd](https://docs.rs/fearless_simd) កំណត់ compile ដោយមិនមាន platform conditional ខ្លះទេ backend ស្វែងរកតារាងឥតបាយតទូលាយ (NEON `TBL4` AVX-512 WASM) ប្រើ S-box ពេញតារាង AVX2 / SSE4.2 ប្រើ `GF((2^4)^2)` ការស្វែងរកតារាងប្រព័ន្ធសំណាងមួយរ៉ូ ពេលគ្មាន hardware byte shuffle ក្នុងនោះ auto fallback ទៅ scalar T-table លទ្ធផលឈត់ដោយ bit។
+- វ៉ិចទ័រសូហ្វវែរសុទ្ធ（[ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)）៖ `<= 128 B` ប្រើ T-table ស្កាលែរ 4×1 KiB ដែលរៀបតាម 64 បៃត្រ（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）；`129..=2048 B` ប្រើការបែងចែកត្រីកោណ 4 / 8 ផ្លូវ，`> 2048 B` បែងជាកញ្ចប់ 32 ក្រុម ដោយប្រើត្រីកោណពីរសម្រាប់កញ្ចប់នីមួយៗ ហើយបង្វិលជំនួសស្ថានភាព 4 ក្រុម 64B ដោយផ្ទាល់ ដើម្បីរុញស្ថានភាព 16 ផ្លូវ កាត់បន្ថយការលង់រ៉េជីស្ទ័រ；`>= 64 B` ការបញ្ចេញលំហូរប្រើ SIMD CTR 4 ប្លុក 3 វគ្គដោយស្របគ្នា；ផ្អែកលើ [fearless_simd](https://docs.rs/fearless_simd) ដើម្បីចែកចាយដោយគ្មានលក្ខខណ្ឌវេទិកា ខាងក្រោយតារាងបៃត្រទូលាយ（NEON `TBL4`、AVX-512、WASM）ប្រើ S-box តារាងពេញលេញ，AVX2 / SSE4.2 ប្រើតារាងចូលចម្រុះដែលផ្អែកលើវាលស្មុគស្មាញ `GF((2^4)^2)` ប្រភេទប៉ម ហើយនៅពេលគ្មានការប្តូរលំដាប់បៃត្រតាមរឹង វាត្រឡប់ទៅប្រើ T-table ស្កាលែរដោយស្វ័យប្រវត្តិ លទ្ធផលស្មើគ្នាតាមប៊ីត។
 
 ### ស្ថានភាពតារាងហាស និងការបំបែកគ្រាប់ពូជ
 
 `IHasher` បង្ហាប់ស្ថានភាពស្ទ្រីមទៅជា `u64` 8 បៃតែមួយ៖ ការសរសេរចំនួនគត់ប្រវែងថេរ និង slice `0..=64 B` ដើរផ្លូវលឿនគុណបត់ 64×64->128 ប៊ីត, ការសរសេរ slice `> 64 B` ត្រឡប់ទៅផ្លូវ AES 64 ប៊ីតមេ (លទ្ធផល 128 ប៊ីត `finish_u128` ធ្វើគុណបត់ម្តងទៀតលើស្ថានភាព ដើម្បីបង្កើត 64 ប៊ីតខ្ពស់)។
 
-ពេលបើក `std`, `IBuildHasher::default()` ដំណើរការ lock-free ការបន្ថែមតាម golden ratio ពី seed slot ដែលបាន initialize ពី thread-local `RandomState` រួមទាំង fold ដើម្បី derive seed ឯករាជ្យនៃ table ម្ល៉េមួយ ខណៈរក្សាទំហំ state 8 byte ដោយក្នុងពេលការពារ hash flood រវាង key/រវាង table (តេស្តព្រមទាសូមមើល [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs))។
+នៅពេលបើក `std` មុខងារ `IBuildHasher::default()` ដំណើរការជំហានសមាមាត្រមាសដោយគ្មានការចងក្នុងរន្ធចាក់សម្ងាត់ដែលត្រូវបានបង្កើតពី `RandomState` តាមសរសៃសរុប ហើយបង្វិលបង្កើតស្នូលឯករាជ្យសម្រាប់តារាងនីមួយៗ ដោយរក្សាទំហំស្ថានភាព 8 បៃត្រ ទប់ទល់នឹងការវាយប្រហារហាស៍ព្យុះពីគន្លងផ្សេងៗ និងតារាងផ្សេងៗ（សម្រាប់ការធ្វើតេស្តប្រៀបធៀប សូមមើល [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)）。
 
 ${ ./bench/detail.md }

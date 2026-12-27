@@ -30,6 +30,18 @@ Nezávisí na `std`, používa len `alloc`. Filter sa samo nepopisuje: deskripto
 
 <!-- BENCH:END -->
 
+### Porovnanie vektorovej akcelerácie naprieč platformami
+
+Pomocou `cargo +nightly bench -p xor_filter --bench simd` boli zistené skutočné merania na Apple M2 Max (262 144 kľúčov, 100 000 dotazov; výsledky všetkých vektorových aj skalárnych ciest boli úplne zhodné):
+
+- `FastLocalBloom` – zásah: skalárne 197.35 M query/s, vektorovo 368.69 M query/s, dávkovo 405.07 M query/s
+- `FastLocalBloom` – netrafenie: skalárne 72.76 M query/s, vektorovo 379.43 M query/s, dávkovo 429.46 M query/s
+- `Ribbon` 7 bitov, zásah: skalárne 22.09 M query/s, vektorovo 93.79 M query/s, dávkovo 110.89 M query/s
+- `Ribbon` 7 bitov, netrafenie: skalárne 22.57 M query/s, vektorovo 93.92 M query/s, dávkovo 112.53 M query/s
+- `Ribbon` 8 bitov, zásah: skalárne 26.56 M query/s, vektorovo 175.78 M query/s, dávkovo 247.82 M query/s
+- `Ribbon` 8 bitov, netrafenie: skalárne 26.70 M query/s, vektorovo 175.50 M query/s, dávkovo 253.93 M query/s
+- `Bf8` – dávkové skúmanie: zásah 1046.87 M query/s, netrafenie 982.24 M query/s
+
 „Predhashované" znamená, že vstup je už `u64` z `ihash::hash64`; filter vykoná len jednu bitovú rotáciu podľa seed a nepočíta celý hash. Pri porovnaní s `xorf` a `xorfilter-rs` sa pozera na tento riadok – všetci troch merajú len samotný filter. „ihash key" zahŕňa náklady na hashovanie každého kľúča a predstavuje celkový end-to-end čas od pôvodných bajtov kľúča cez filter.
 
 Cesta dotazu pre každý kľúč vykoná presne 3 čítania fingerprintov, 3 operácie XOR a jedno porovnanie – bez vetvenia. Štvorcestný dátový dotaz preplieha 12 čítaní; malé particie umiestnené v L1 sú o cca 10 % rýchlejšie než po jednom.
@@ -91,6 +103,7 @@ Ten istý kľúč musí pri zápise aj pri dotaze používať rovnakú hashovaci
 - `Bf8::from_sorted_hashes(&hashes)`: vyžaduje prísne rastúce poradie, eliminuje zoradenie aj kopírovanie, vhodné pre hashe, ktoré sú už zoradené v fáze stavby SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: rekonštruuje owned filter z deskriptora a fingerprintov vlastnených volateľom. Volateľ musí najprv overiť vonkajší crc32 a dĺžku.
 - `Scratch::with_capacity(key_n)` rezervuje opätovne využiteľnú dočasnú pamäť. `from_keys_with`, `try_from_hashes_with` a `from_sorted_hashes_with` zdieľajú tú istú dočasnú pamäť, čím sa vyhne opätovnej alokácii peeling poľa pre každú particiu. Dočasná pamäť sa neserializuje; samotné stavebné poľa predstavuje cca 26 B/kľúč, s bufferom pre hashe cca 34 B/kľúč.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (alebo `with_key_count_and_bits`): 64-bajtový zarovnateľný blokový zostavovač Bloomovho filtra určený na jednoprechodové zostavenie v režime streamovania; volanie `push_hash` priamo nastavuje bity bez ukladania celého poľa hashov do vyrovnávacej pamäte, `finish()` pri prázdnom vstupe vráti `None`; na vopred odhadnutie počtu bajtov na alokáciu možno použiť `byte_len_for_keys`.
 
 ### Dotazy
 
@@ -147,4 +160,4 @@ Stavba Binary Fuse sa pri extrémnych vstupoch môže zlyhať, vráti `Error::Bu
 
 Poškodenie obsahu fingerprintov nie je detegovateľné kontrolou rozloženia. Čítajúca strana musí najprv overiť vonkajší crc32, až potom volať `Ref::from_parts`; preskočenie kontroly môže viesť k omylu, že existujúci kľúč neexistuje. Nekompatibilita rozloženia vráti `Error::InvalidLayout` alebo `Error::LengthMismatch`.
 
-Implementácia závisí na [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) a [ihash](https://crates.io/crates/ihash), všetky sú použiteľné v `no_std`.
+Implementácia závisí od [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) a [ihash](https://crates.io/crates/ihash) – všetky sú použiteľné v prostredí `no_std`. Po zapnutí funkcionality `std` automaticky povoľujú `FastLocalBloom`, `FastBloom` a `Ribbon` vektorovú akceleráciu naprieč platformami prostredníctvom `fearless_simd`; ak táto funkcionalita nie je zapnutá, prejdú na skalárnu implementáciu.

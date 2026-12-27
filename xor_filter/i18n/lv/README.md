@@ -30,6 +30,18 @@ Nepamato uz `std`, izmanto tikai `alloc`. Filtrs nav pašaproturošs: apraksts, 
 
 <!-- BENCH:END -->
 
+### Pārplatformu vektoru paātrinājuma salīdzinājums
+
+Veicot reālus testus ar `cargo +nightly bench -p xor_filter --bench simd` Apple M2 Max procesorā (262144 atslēgas, 100 000 vaicājumu, visu vektoru un skalāro ceļu rezultāti ir pilnīgi identiski):
+
+- `FastLocalBloom` trāpījums: skalārais 197.35 M vaicājumu/s, vektoru 368.69 M vaicājumu/s, partiju 405.07 M vaicājumu/s
+- `FastLocalBloom` netrāpījums: skalārais 72.76 M vaicājumu/s, vektoru 379.43 M vaicājumu/s, partiju 429.46 M vaicājumu/s
+- `Ribbon` 7 bitu trāpījums: skalārais 22.09 M vaicājumu/s, vektoru 93.79 M vaicājumu/s, partiju 110.89 M vaicājumu/s
+- `Ribbon` 7 bitu netrāpījums: skalārais 22.57 M vaicājumu/s, vektoru 93.92 M vaicājumu/s, partiju 112.53 M vaicājumu/s
+- `Ribbon` 8 bitu trāpījums: skalārais 26.56 M vaicājumu/s, vektoru 175.78 M vaicājumu/s, partiju 247.82 M vaicājumu/s
+- `Ribbon` 8 bitu netrāpījums: skalārais 26.70 M vaicājumu/s, vektoru 175.50 M vaicājumu/s, partiju 253.93 M vaicājumu/s
+- `Bf8` partiju meklēšana: trāpījums 1046.87 M vaicājumu/s, netrāpījums 982.24 M vaicājumu/s
+
 „Pret-hash” nozīmē, ka ievade jau ir `u64` no `ihash::hash64`, filtrs veic tikai vienu bitu rotāciju pēc seed, vairs neveic pilnīgu hashēšanu. Salīdzinot ar `xorf` un `xorfilter-rs`, skatiet šo rindi, visas trīs testes tikai pašu filtru. „ihash key” ietver hashēšanas izmaksas katrai atslēgai, kas apzīmē no sākotnējā atslēgas baitiem līdz filterim gala laika ilgumu.
 
 Vaicājuma ceļš katrai atslēgai fiksēti veic 3 atpazīstamības zīmju lasīšanas, 3 XOR un 1 salīdzināšanu, bez atzarošanas. 4 ceļu grupēts vaicājums 12 lasīšanas sakārto mijkā, mazie sadalījumi L1 ir apmēram 10 % ātrāki nekā vaicājumi pa vienam.
@@ -91,6 +103,7 @@ Viena un ta pati atslēga rakstīšanas un vaicājuma laikā ir jāizmanto viena
 - `Bf8::from_sorted_hashes(&hashes)`: prasa striktā monotonu palielināšanos, atbrīvojoties no sakārtošanas un kopēšanas, piemērots SST konstrukcijas posmā jau sakārtotām hashēm.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: rebuild owned filtru no apraksta un atpazīstamības zīmēm, ko izmanto izsaucējs. Izsaucējam vispirms jāpārbauda ārējā crc32 un garums.
 - `Scratch::with_capacity(key_n)` atstāj atkārtoti izmantojamu pagaidu glabājumu. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` atkārtoti izmanto vienu un to pašu pagaidu glabājumu, lai izvairītos no atkārtas peeling masīva piešķiršanas katram sadalījumam. Pagaidu glabājums nav seriālizēts, tikai konstrukcijas masīvs ir apmēram 26 B/key, ar hash buferu apmēram 34 B/key.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (vai `with_key_count_and_bits`): 64 baitu izlīdzināta bloku Bloom filtru konstruktors, kas paredzēts plūsmas apstrādei vienā gājienā; izsaucot `push_hash`, biti tiek iestatīti tieši, neuzglabājot pilnu haša masīvu kešatmiņā, `finish()` tukšas ievades gadījumā atgriež `None`, izmantojot `byte_len_for_keys`, var iepriekš aprēķināt nepieciešamo atmiņas apjomu baitos.
 
 ### Vaicājums
 
@@ -147,4 +160,4 @@ Binary Fuse konstrukcija var neveiksmēties ar ekstremālu ieviešanu, atgriež 
 
 Atpazīstamības zīmju satura bojājumu nevar atklāt ar izkārtojuma pārbaudi. Lasīšanas gals vispirms jāpārbauda ārējā crc32, pēc tam jāizsauc `Ref::from_parts`; pārbaudes pārlaidīšana var uzskatīt eksistējošas atslēgas par neegzistējošām. Nesakārtots izkārtojums atgriež `Error::InvalidLayout` vai `Error::LengthMismatch`.
 
-Implementācija atbilst [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) un [ihash](https://crates.io/crates/ihash), visi pieejami `no_std`.
+Īstenojums ir atkarīgs no [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) un [ihash](https://crates.io/crates/ihash); visus tos var izmantot `no_std` vidē. Kad ir iespējota `std` funkcionalitāte, `FastLocalBloom`, `FastBloom` un `Ribbon` ar `fearless_simd` palīdzību automātiski aktivizē pārplatformu vektoru paātrinājumu; ja tā nav iespējota, tiek izmantots skalārais īstenojums.

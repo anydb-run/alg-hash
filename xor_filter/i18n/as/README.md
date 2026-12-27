@@ -30,6 +30,18 @@ LSM ৰ SST পাৰ্টিশ্যন ফিল্টাৰ স্তৰৰ
 
 <!-- BENCH:END -->
 
+### ক্ৰছ-প্লেটফৰ্ম ভেক্টৰ ত্বৰণৰ তুলনা
+
+`cargo +nightly bench -p xor_filter --bench simd` ব্যৱহাৰ কৰি Apple M2 Max-ত প্ৰত্যক্ষভাৱে পৰীক্ষা কৰা হৈছে (262144টা কী, 100,000টা কুৱেৰী, সকলো ভেক্টৰ আৰু স্কেলাৰ পাথৰ ফলাফল সম্পূৰ্ণ একে):
+
+- `FastLocalBloom` মিছ: স্কেলাৰ 197.35 M query/s, ভেক্টৰ 368.69 M query/s, বেচ 405.07 M query/s
+- `FastLocalBloom` নন-মিছ: স্কেলাৰ 72.76 M query/s, ভেক্টৰ 379.43 M query/s, বেচ 429.46 M query/s
+- `Ribbon` 7-বিট মিছ: স্কেলাৰ 22.09 M query/s, ভেক্টৰ 93.79 M query/s, বেচ 110.89 M query/s
+- `Ribbon` 7-বিট নন-মিছ: স্কেলাৰ 22.57 M query/s, ভেক্টৰ 93.92 M query/s, বেচ 112.53 M query/s
+- `Ribbon` 8-বিট মিছ: স্কেলাৰ 26.56 M query/s, ভেক্টৰ 175.78 M query/s, বেচ 247.82 M query/s
+- `Ribbon` 8-বিট নন-মিছ: স্কেলাৰ 26.70 M query/s, ভেক্টৰ 175.50 M query/s, বেচ 253.93 M query/s
+- `Bf8` বেচ প্ৰ'বিং: মিছ 1046.87 M query/s, নন-মিছ 982.24 M query/s
+
 “প্ৰি-হেশ”য়ে বুজায় ইনপুট ইতিমধ্যে `ihash::hash64` ৰ `u64`; ফিল্টাৰে কেৱল seed অনুসৰি এটা বিট ৰটেশন কৰে, সম্পূৰ্ণ hash আকৌ গণনা নকৰে। `xorf`, `xorfilter-rs` ৰ সৈতে তুলনা কৰোঁতে এই শাৰীটো চাব, তিনিওটাই কেৱল ফিল্টাৰটো নিজেই জোখে। “ihash key” এ প্ৰতিটো কীৰ hash খৰচ সামৰে, মূল কী বাইটৰ পৰা ফিল্টাৰত সোমোৱালৈকে end-to-end সময়ৰ সূচক।
 
 query পথত প্ৰতিটো কীৰ বাবে নিৰ্দিষ্টভাৱে 3 টা ফিংগাৰপ্ৰিণ্ট পঢ়া, 3 টা XOR, এটা তুলনা — কোনো branch নাই। 4-পথীয় batch query এ 12 টা পঢ়া interleave কৰে; সৰু পাৰ্টিশ্যন L1 ত থাকিলে এটা এটাকৈ কৰা query তকৈ প্ৰায় 10% দ্ৰুত হয়।
@@ -91,6 +103,7 @@ fn main() -> Result<(), xor_filter::Error> {
 - `Bf8::from_sorted_hashes(&hashes)`: কঠোৰভাৱে আৰোহণশীল (strictly increasing) হ’ব লাগে, sort আৰু copy বাদ দিয়ে, SST নিৰ্মাণ পৰ্যায়ত ইতিমধ্যে order কৰা hash ৰ বাবে উপযুক্ত।
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: কল কৰোঁতাৰ ওচৰত থকা descriptor আৰু fingerprint ৰ পৰা owned ফিল্টাৰ পুনৰ্নিৰ্মাণ কৰে। কল কৰোঁতাই প্ৰথমে বাহিৰৰ crc32 আৰু length valid কৰিব লাগিব।
 - `Scratch::with_capacity(key_n)` এ পুনৰ ব্যৱহাৰযোগ্য scratch সংৰক্ষণ কৰে। `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` এ একে scratch পুনৰ ব্যৱহাৰ কৰে, প্ৰতিটো পাৰ্টিশ্যনত peeling array পুনৰ পুনৰ allocate কৰাৰ পৰা বঁচে। Scratch serialize নহয়; কেৱল নিৰ্মাণৰ এৰেসমূহ প্ৰায় 26 B/key, hash buffer ধৰিলে প্ৰায় 34 B/key।
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (বা `with_key_count_and_bits`): ষ্ট্ৰীমিং এক-পাছ নিৰ্মাণৰ বাবে ডিজাইন কৰা 64-বাইট এলাইন ব্লক-ভিত্তিক ব্লুম ফিল্টাৰ বিল্ডাৰ; `push_hash` কল কৰি প্ৰত্যক্ষেই বিট সেট কৰে আৰু সম্পূৰ্ণ হেছ এৰে কেছ নকৰে, খালী ইনপুট থাকিলে `finish()`-এ `None` ঘূৰাই দিয়ে, আৰু `byte_len_for_keys` ব্যৱহাৰ কৰি আগতীয়াকৈ বণ্টন কৰিবলগীয়া বাইটৰ সংখ্যা অনুমান কৰিব পাৰি।
 
 ### কোৱেৰী
 
@@ -147,4 +160,4 @@ Binary Fuse নিৰ্মাণ অতি চৰম input ত বিফল হ
 
 fingerprint ৰ বিষয়বস্তু ক্ষতিগ্ৰস্ত হ’লে কেৱল layout validation ৰে ধৰা নপৰে। পঢ়া ফালে প্ৰথমে বাহিৰৰ crc32 valid কৰিব লাগিব, তাৰ পিছত `Ref::from_parts` মাতিব। validation এৰাই গ’লে থকা কী এটাও নাই বুলি ভুলকৈ ধৰা পৰিব পাৰে। Layout অসঙ্গত হ’লে `Error::InvalidLayout` বা `Error::LengthMismatch` ঘূৰাই দিয়ে।
 
-ইমপ্লিমেণ্টেশ্যনে [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) আৰু [ihash](https://crates.io/crates/ihash) ৰ ওপৰত নিৰ্ভৰ কৰে, এইবোৰ `no_std` ত ব্যৱহাৰ কৰিব পাৰি।
+ইম্প্লিমেণ্টেচনে [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) আৰু [ihash](https://crates.io/crates/ihash)-ৰ ওপৰত নিৰ্ভৰ কৰে; সকলোবোৰেই `no_std`-ত ব্যৱহাৰ কৰিব পাৰি। `std` ফিচাৰ সক্ৰিয় কৰিলে `FastLocalBloom`, `FastBloom` আৰু `Ribbon`-এ `fearless_simd`-ৰ জৰিয়তে স্বয়ংক্ৰিয়ভাৱে ক্ৰছ-প্লেটফৰ্ম ভেক্টৰ ত্বৰণ সক্ৰিয় কৰে; সক্ৰিয় নকৰিলে স্কেলাৰ ইম্প্লিমেণ্টেচনলৈ ৰিডাউন কৰে।

@@ -30,6 +30,18 @@ Nuk varet nga `std`, përdor vetëm `alloc`. Filteri nuk vetëpërshkruhet: desk
 
 <!-- BENCH:END -->
 
+### Krahasimi i përshpejtimit vektorial ndërplatformë
+
+Duke përdorur `cargo +nightly bench -p xor_filter --bench simd` për testim real në Apple M2 Max (262144 çelësa, 100 000 kërkesa; rezultatet e të gjitha rrugëve vektoriale dhe skalarë janë plotësisht të njëjta):
+
+- `FastLocalBloom` me goditje: skalar 197.35 M kërkesa/s, vektor 368.69 M kërkesa/s, në grupe 405.07 M kërkesa/s
+- `FastLocalBloom` pa goditje: skalar 72.76 M kërkesa/s, vektor 379.43 M kërkesa/s, në grupe 429.46 M kërkesa/s
+- `Ribbon` 7 bitë me goditje: skalar 22.09 M kërkesa/s, vektor 93.79 M kërkesa/s, në grupe 110.89 M kërkesa/s
+- `Ribbon` 7 bitë pa goditje: skalar 22.57 M kërkesa/s, vektor 93.92 M kërkesa/s, në grupe 112.53 M kërkesa/s
+- `Ribbon` 8 bitë me goditje: skalar 26.56 M kërkesa/s, vektor 175.78 M kërkesa/s, në grupe 247.82 M kërkesa/s
+- `Ribbon` 8 bitë pa goditje: skalar 26.70 M kërkesa/s, vektor 175.50 M kërkesa/s, në grupe 253.93 M kërkesa/s
+- `Bf8` me kërkim në grupe: me goditje 1046.87 M kërkesa/s, pa goditje 982.24 M kërkesa/s
+
 "Pre-hash" tregon se hyrja është tashmë `u64` e `ihash::hash64`, filteri bën vetëm një rrotullim bitësh sipas seed-it, pa llogaritjen e plotë të hash-ut. Në krahasim me `xorf` dhe `xorfilter-rs`, shikoni këtë rresht; të triët maten vetëm filteri vetë. "Ihash key" përfshin koston e hash-it për çdo kyç dhe përfaqëson kohën nga fillimi deri te fundi, nga byte-et e kyçit të papërpunuar te filteri.
 
 Rruga e kërkesës për çdo kyç ka fiks 3 lexime gjenësh, 3 XOR, një krahasim, pa degëzime. Kërkesa e grupuar me 4 rrugë zvarros 12 lexime në mënyrë të kryqëzuar; partiçionet e vogla kur janë në L1 janë rreth 10% më të shpejta se kërkesat individuale.
@@ -91,6 +103,7 @@ I njëjti kyç gjatë shkruarjes dhe kërkesës duhet të përdorë të njëjtin
 - `Bf8::from_sorted_hashes(&hashes)`: kërkon rritje strikte, kursen renditjen dhe kopjimin, e përshtatshme për hash-t tashmë të renditura në fazën e ndërtimit SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: rindërtim i filterit owned nga deskriptori dhe gjenë të zotëruar nga thirrësi. Thirrësi duhet të verifikojë më parë crc32 dhe gjatësinë e jashtme.
 - `Scratch::with_capacity(key_n)` rezervon hapësirë përkohore të ripërdorshme. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` ripërdorin të njëjtën hapësirë përkohore, duke shmangur rindeklarimin e vargës peeling për çdo partiçion. Hapësira përkohore nuk serializohet, varga të pastër ndërtimi rreth 26 B/kyç, me bufër hash rreth 34 B/kyç.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (ose `with_key_count_and_bits`): një ndërtues filtri Bloom me blloqe të alinuara në 64 bajte, i destinuar për ndërtim njëkalimor rrjedhës; thirrja e `push_hash` vendos direkt bitin pa ruajtur në koshë të gjithë vargun e hasheve, ndërsa `finish()` kthen `None` kur s'ka hyrje. Mund të përdorni `byte_len_for_keys` për të vlerësuar paraprakisht numrin e bajteve që duhen alokuar.
 
 ### Kërkesa
 
@@ -147,4 +160,4 @@ Ndërtimi i Binary Fuse mund të dështojë me hyrje ekstreme, kthen `Error::Bui
 
 Dëmtimi i përmbajtjes së gjenve nuk zbulohet me verifikim layout-i. Ana e leximit duhet të verifikojë më parë crc32 e jashtme, pastaj të thërrajë `Ref::from_parts`; pranimi i verifikimit mund të marrë kyç ekzistues si të padhënë. Layout i papërputheshëm kthen `Error::InvalidLayout` ose `Error::LengthMismatch`.
 
-Zbatimi varet nga [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) dhe [ihash](https://crates.io/crates/ihash), të cilat mund të përdoren në `no_std`.
+Implementimi mbështetet te [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) dhe [ihash](https://crates.io/crates/ihash), të cilat mund të përdoren të gjitha në `no_std`. Kur aktivizohet veçoria `std`, `FastLocalBloom`, `FastBloom` dhe `Ribbon` e aktivizojnë automatikisht përshpejtimin vektorial ndërplatformë përmes `fearless_simd`; në të kundërt, kthehen te implementimi skalar.

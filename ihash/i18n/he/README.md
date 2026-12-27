@@ -11,7 +11,7 @@
 
 `ihash` מספק תמצית עקבית-קידומת של 32 / 64 / 128 / 256 סיביות, זרם מפתחות בזרימה באורך שרירותי, ומצב טבלת גיבוב של 8 בתים.
 
-הפלט זהה בין-ביט בין `x86_64`, `x86`, `aarch64`, מנגנון הגיבוי של טבלת T סקלרית מובנית ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ווקטוריזציה תוכנתית של CPU בלבד ([fearless_simd](https://docs.rs/fearless_simd)), עם תמיכה ב-`#![no_std]` ובייצוא C ABI.
+הפלט זהה סיבית־בסיבית בין `x86_64`, `x86`, `aarch64`, גיבוי הטבלה הסקלרית המובנית T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) והוקטורים התוכנתיים הנקיים של המעבד ([fearless_simd](https://docs.rs/fearless_simd)), ותומך ב־`#![no_std]` ובייצוא לפי C ABI.
 
 ${ ./bench/overview.md }
 
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, מומש `std::io::Read` בעת הפעלת `std`
 - `IHasher`: `new()`, `finish_u128()`, מיישמת `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (תחת `std` — זרע אקראי ועצמאי לכל חוט; תחת `no_std` — חזרה לזרע `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (זמינים כאשר `std` מופעל; תומכים ב-`new()` ו-`with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (כאשר `std` מופעל, מבוסס על `hashbrown`, ותומך ב־`new()` וב־`with_capacity(cap)`)
 
 ### מודול זרע מפורש
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### גיבוי תוכנתי טהור וממשק C
 
 - `ihash::cpu` (דורש את התכונה `cpu`): משקף את כל הפונקציות של מודול השורש, את `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (דורש `std`; משתף את `HashMapExt` / `HashSetExt` של מודול השורש) ואת תת-המודול `cpu::seed`, ומספק עבור הפונקציות החופשיות, `Stream`, `IHasher`, `IBuildHasher` ובניית אוספים עם זרע כניסות `*_with_level`, `with_level` ו-`from_root_with_level` המאפשרות ציון `fearless_simd::Level`.
-- `ihash::c` (דורש את התכונה `c`): מייצא סמלי C ABI התואמים לקובץ הכותרת [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` וכן כניסות `*_seed` מתאימות); ניתן לבנות ספרייה סטטית באמצעות `cargo rustc -p ihash --release --features c --crate-type staticlib`.
+- `ihash::c` (דורש את התכונה `c`): מייצא סמלי C ABI התואמים לקובע הראש [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` ונקודות הכניסה המתאימות `*_seed`), וניתן לבנות ספרייה סטטית באמצעות `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## מתגי תכונות
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - מיזוג AES דו-סמנטי: בזמן קומפילציה נבדל באמצעות `AesMode` בין `PreXor` (מיזוג מאקרו מקורי של `aese + aesmc` ב-`aarch64` וטבלת T סקלרית) לבין `PostXor` (הוראות מקוריות `aesenc` / `aesenclast` ב-`x86` / `x86_64`) לפי סדר מיזוג ה-XOR, כך שהלולאה החמה אינה כוללת הוראות XOR נוספות.
 - הטמעה סטטית וניתוב בזמן ריצה: תחת `std` מתבצע ניתוב לפי הצורך אל `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` או טבלת T סקלרית; כאשר `+aes,+sse2` מופעלים בזמן קומפילציה עבור `x86` / `x86_64`, קטעים של `0..=128 B` מוטמעים ישירות, ו-`> 128 B` עדיין משודרג אוטומטית באמצעות זיהוי בזמן ריצה לבק-אנד רחב יותר.
-- וקטור תוכנה טהור ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` עובר דרך T-table סקלרי של 4×1 KiB ביישור 64 בתים ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` עובר בפיצול רצועות של 4 / 8 נתיבים, `> 2048 B` מסובב במקום 4 פרוסות מצב של 64B לפי 32 קבוצות של זוגות רצועות בכל אצווה ומקדם 16 נתיבי מצב כדי לבטל גלישת אוגרים; `>= 64 B` פלט זורם עובר ב־4 בלוקים במקביל של SIMD CTR בן 3 סבבים; מבוסס על [fearless_simd](https://docs.rs/fearless_simd) עם אפס דיספאצ' מותנה בקומפילציה לפי פלטפורמה, כאשר בק־אנדים של חיפוש טבלה בבייט רחב (NEON `TBL4`, AVX-512, WASM) הולכים ב־S-box של טבלה מלאה, AVX2 / SSE4.2 הולכים בחיפוש טבלאי מגדלי בשדה מרוכב `GF((2^4)^2)`, ובהיעדר ערבוב בייטים בחומרה נופל אוטומטית ל־T-table סקלרי, והתוצאה זהה סיבית־לסיבית.
+- וקטורים תוכנתיים נקיים ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` פועלים בטבלה סקלרית T-table בגודל 4×1 KiB, מיושרת ל־64 בתים ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` פועלים בחלוקה לרצועות ב־4 / 8 מונחים, `> 2048 B` מנוהלים במנות של 32 קבוצות רצועות כפולות — מסובבים במקום 4 חיתוכי מצב בגודל 64B כדי להקדים 16 מונחי מצב ולמנוע גלישת רישומים; `>= 64 B` פלט זורם פועל ב־4 מקטעים מקבילים וב־3 סיבובי SIMD CTR; מבוסס על [fearless_simd](https://docs.rs/fearless_simd) עם הפצה ללא תנאי־קומפילציה תלוי־פלטפורמה: קצוות טבלאות בתים רחבים (NEON `TBL4`, AVX-512, WASM) משתמשים בטבלת S-box מלאה, AVX2 / SSE4.2 משתמשים בטבלת מגדל בשדה המורכב `GF((2^4)^2)`, ואין מיזוג בתים בחומרה — נעשה חזרה אוטומטית לטבלה הסקלרית T-table, והתוצאות זהות סיבית־בסיבית.
 
 ### מצב טבלת ההאש ובידוד זרעים
 
 `IHasher` דוחס את המצב הזורם ל-`u64` בודד של 8 בתים: כתיבת מספרים שלמים באורך קבוע וחיתוכים של `0..=64 B` עוברת בנתיב המהיר של כפל קיפול 64×64->128 סיביות, וכתיבת חיתוכים של `> 64 B` חוזרת לנתיב ה-AES הראשי של 64 סיביות (בפלט של 128 סיביות `finish_u128` מבוצעת פעם נוספת כפל קיפול על המצב ליצירת 64 הסיביות הגבוהות).
 
-כאשר `std` מופעל, `IBuildHasher::default()` מבצע התקדמות יחס הזהב ללא נעילה מתוך משבצת הזרע המאותחלת ב-`RandomState` המקומי לחוט, ומפיק באמצעות קיפול זרע עצמאי לכל טבלה, תוך שמירה על נפח מצב של 8 בתים ועמידה בפני הצפות האש חוצות-מפתחות/חוצות-טבלאות (ראו בדיקת השוואה ב-[adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+כאשר `std` מופעל, `IBuildHasher::default()` מבצע צעד יחס הזהב ללא נעילה מתוך מפתח זרע המאתחל מ-`RandomState` מקומי לשריון, ומקפל את הזרעים הנגזרים כך שכל טבלה תקבל זרע נפרד; כך הוא מגן מפני הצפת האשאות בין מפתחות ובין טבלאות תוך שמירה על נפח מצב של 8 בתים (למבחן השוואה, ראו [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

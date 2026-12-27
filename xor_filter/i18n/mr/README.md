@@ -30,6 +30,18 @@ Write करताना key ला `u64` मध्ये hash करून tabl
 
 <!-- BENCH:END -->
 
+### क्रॉस-प्लॅटफॉर्म वेक्टर त्वरणाची तुलना
+
+`cargo +nightly bench -p xor_filter --bench simd` वापरून Apple M2 Max वर प्रत्यक्ष मापन केले (262144 कीज, 100,000 क्वेरी; सर्व वेक्टर आणि स्केलर पथांचे परिणाम पूर्णपणे समान आहेत):
+
+- `FastLocalBloom` हिट: स्केलर 197.35 M query/s, वेक्टर 368.69 M query/s, बॅच 405.07 M query/s
+- `FastLocalBloom` मिस: स्केलर 72.76 M query/s, वेक्टर 379.43 M query/s, बॅच 429.46 M query/s
+- `Ribbon` 7-बिट हिट: स्केलर 22.09 M query/s, वेक्टर 93.79 M query/s, बॅच 110.89 M query/s
+- `Ribbon` 7-बिट मिस: स्केलर 22.57 M query/s, वेक्टर 93.92 M query/s, बॅच 112.53 M query/s
+- `Ribbon` 8-बिट हिट: स्केलर 26.56 M query/s, वेक्टर 175.78 M query/s, बॅच 247.82 M query/s
+- `Ribbon` 8-बिट मिस: स्केलर 26.70 M query/s, वेक्टर 175.50 M query/s, बॅच 253.93 M query/s
+- `Bf8` बॅच प्रोबिंग: हिट 1046.87 M query/s, मिस 982.24 M query/s
+
 "Pre-hash" म्हणजे input आधीच `ihash::hash64` चे `u64` आहे, filter फक्त seed नुसार एक bit rotation करतो, पूर्ण hash पुन्हा compute करत नाही. `xorf`, `xorfilter-rs` शी तुलना करताना ही row पहा, तिघेही फक्त filter itself measure करतात. "ihash key" प्रत्येक key च्या hash च्या खर्चाचा समावेश करते, मूळ key bytes पासून filter मध्ये प्रवेश करून end-to-end latency दर्शवतो.
 
 Query path प्रत्येक key साठी fixed 3 fingerprint reads, 3 XOR, एक comparison, branch नाही. 4-way batch query 12 reads interleaved मांडणी करते, लहान partition L1 मध्ये असताना sequential query पेक्षा सुमारे 10% जलद.
@@ -91,6 +103,7 @@ fn main() -> Result<(), xor_filter::Error> {
 - `Bf8::from_sorted_hashes(&hashes)`: strict increasing क्रमाची अपेक्षा, sort आणि copy टाळते, SST build टप्प्यात आधीच sorted असलेल्या hashes साठी योग्य.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: caller च्या स्वतःच्या descriptor आणि fingerprint मधून owned filter reconstruct करते. Caller ने आधी बाह्य crc32 आणि length validate करावी लागते.
 - `Scratch::with_capacity(key_n)` reusable scratch space reserve करते. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` त्याच scratch चा reuse करतात, प्रत्येक partition साठी peeling array पुन्हा allocate टाळतात. Scratch serialize होत नाही, शुद्ध build array सुमारे 26 B/key, hash buffer सह सुमारे 34 B/key।
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (किंवा `with_key_count_and_bits`): स्ट्रीमिंग सिंगल-पास बिल्डिंगसाठी 64-बाइट अलाइन्ड ब्लॉक-आधारित ब्लूम फिल्टर बिल्डर; `push_hash` कॉल करून थेट बिट सेट केले जातात आणि संपूर्ण हॅश अॅरे कॅश केले जात नाही. रिकाम्या इनपुटसाठी `finish()` हे `None` परत करते; आवंटनासाठी आवश्यक बाइट्सचा आधीच अंदाज घेण्यासाठी `byte_len_for_keys` वापरता येते.
 
 ### Query
 
@@ -147,4 +160,4 @@ Binary Fuse build extreme inputs मध्ये fail होऊ शकते, `E
 
 Fingerprint content corruption layout validation ने detect होऊ शकत नाही. Read करणारी बाजू आधी बाह्य crc32 validate करावी, मग `Ref::from_parts` call करावी; validation skip केल्यास present असलेले key "absent" असे misjudge होण्याचा धोका. Layout mismatch असल्यास `Error::InvalidLayout` किंवा `Error::LengthMismatch` return करते.
 
-Implementation [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) आणि [ihash](https://crates.io/crates/ihash) वर अवलंबून आहे, सर्व `no_std` साठी उपलब्ध.
+अंमलबजावणीसाठी [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) आणि [ihash](https://crates.io/crates/ihash) यांची आवश्यकता आहे; ही सर्व `no_std` मध्ये वापरता येतात. `std` फीचर सक्रिय असताना `FastLocalBloom`, `FastBloom` आणि `Ribbon` हे `fearless_simd` वापरून स्वयंचलितपणे क्रॉस-प्लॅटफॉर्म वेक्टर त्वरण सक्रिय करतात; ते नसताना ते स्केलर अंमलबजावणीवर परततात.

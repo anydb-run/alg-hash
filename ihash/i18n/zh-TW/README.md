@@ -11,13 +11,13 @@
 
 `ihash` 提供 32 / 64 / 128 / 256 位元前綴一致摘要、任意長度串流金鑰流與 8 位元組雜湊表狀態。
 
-輸出在 `x86_64`、`x86`、`aarch64`、內建標量 T-table 後備（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）與純 CPU 軟體向量（[fearless_simd](https://docs.rs/fearless_simd)）間逐位相等，支援 `#![no_std]` 與 C ABI 匯出。
+在 `x86_64`、`x86`、`aarch64`、內建標量 T-table 後備（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）與純 CPU 軟體向量（[fearless_simd](https://docs.rs/fearless_simd)）之間的輸出逐位相等，支援 `#![no_std]` 與 C ABI 匯出。
 
 ${ ./bench/overview.md }
 
 ## 使用
 
-完整範例程式碼見 [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs)，執行命令：
+完整範例程式碼請見 [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs)，執行命令：
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`：`Stream::new(data)`、`Stream::from_root(root)`、`root()`、`position()`、`seek(pos)`、`fill(out)`、`xor_keystream(buf)`，啟用 `std` 時實現 `std::io::Read`
 - `IHasher`：`new()`、`finish_u128()`，實作 `core::hash::Hasher`
 - `IBuildHasher`：`new()`、`default()`（`std` 下為每執行緒隨機獨立種子，`no_std` 下回退種子 `0`）
-- `HashMap<K, V>`、`HashSet<T>`、`HashMapExt`、`HashSetExt`（啟用 `std` 時提供，支援 `new()` 與 `with_capacity(cap)`）
+- `HashMap<K, V>`、`HashSet<T>`、`Entry`、`OccupiedEntry`、`VacantEntry`、`HashMapExt`、`HashSetExt`（啟用 `std` 時基於 `hashbrown` 提供，支援 `new()` 與 `with_capacity(cap)`）
 
 ### 顯式種子模組
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### 純軟體後備與 C 介面
 
 - `ihash::cpu`（需特性 `cpu`）：鏡像根模組全部函數、`Stream`、`IHasher`、`IBuildHasher`、`HashMap` / `HashSet`（需 `std`，共用根模組 `HashMapExt` / `HashSetExt`）與 `cpu::seed` 子模組，並為自由函數、`Stream`、`IHasher`、`IBuildHasher` 與帶種子集合建構提供指定 `fearless_simd::Level` 的 `*_with_level`、`with_level` 與 `from_root_with_level` 入口。
-- `ihash::c`（需特性 `c`）：匯出與頭檔案 [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) 一致的 C ABI 符號（`ihash_hash32`、`ihash_hash64`、`ihash_hash128`、`ihash_hash128_out`、`ihash_hash256`、`ihash_hash_xof`、`ihash_xor_stream` 及對應 `*_seed` 入口），可執行 `cargo rustc -p ihash --release --features c --crate-type staticlib` 構建靜態庫。
+- `ihash::c`（需特性 `c`）：匯出與標頭檔案 [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) 一致的 C ABI 符號（`ihash_hash32`、`ihash_hash64`、`ihash_hash128`、`ihash_hash128_out`、`ihash_hash256`、`ihash_hash_xof`、`ihash_xor_stream` 及對應 `*_seed` 入口），可執行 `cargo rustc -p ihash --release --features c --crate-type staticlib` 建構靜態函式庫。
 
 ## 特性開關
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - 雙語義 AES 融合：編譯期透過 `AesMode` 區分 `PreXor`（`aarch64` 原生 `aese + aesmc` 巨集融合與標量 T-table）與 `PostXor`（`x86` / `x86_64` 原生 `aesenc` / `aesenclast`）異或融合順序，熱迴圈不引入額外異或指令。
 - 靜態內聯與運行期分派：`std` 下按需分派至 `AVX-512F + VAES`、`AVX2 + VAES`、`AVX + AES`、`SSE2 + AES`、`ARMv8 AES + NEON` 或標量 T-table；`x86` / `x86_64` 編譯期開啟 `+aes,+sse2` 時，`0..=128 B` 直接內聯，`> 128 B` 仍按運行期探測自動升級至更寬後端。
-- 純軟體向量（[ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)）：`<= 128 B` 走 64 位元組對齊 4×1 KiB 純量 T-table（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）；`129..=2048 B` 走 4 / 8 路條帶分塊，`> 2048 B` 按每批 32 組雙條帶對 4 組 64B 狀態切片就地輪替推進 16 路狀態以消除暫存器溢位；`>= 64 B` 串流輸出走 4 區塊並行 3 輪 SIMD CTR；基於 [fearless_simd](https://docs.rs/fearless_simd) 零平台條件編譯分派，寬位元組查表後端（NEON `TBL4`、AVX-512、WASM）走全表 S-box，AVX2 / SSE4.2 走 `GF((2^4)^2)` 複合體塔式查表，無硬體位元組洗牌時自動回退純量 T-table，結果逐位元一致。
+- 純軟體向量（[ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)）：`<= 128 B` 走 64 位元組對齊的 4×1 KiB 標量 T-table（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）；`129..=2048 B` 走 4 / 8 路條帶分塊；`> 2048 B` 按每批 32 組雙條帶對 4 組 64B 狀態切片就地輪換推進 16 路狀態，以消除暫存器溢出；`>= 64 B` 串流輸出走 4 區塊並行 3 輪 SIMD CTR；基於 [fearless_simd](https://docs.rs/fearless_simd) 進行零平台條件編譯分發，寬位元組查表後端（NEON `TBL4`、AVX-512、WASM）走全表 S-box，AVX2 / SSE4.2 走 `GF((2^4)^2)` 複合域塔式查表，無硬體位元組洗牌時自動回退標量 T-table，結果逐位一致。
 
 ### 雜湊表狀態與種子隔離
 
 `IHasher` 將串流狀態壓縮為單個 8 位元組 `u64`：定長整數與 `0..=64 B` 切片寫入走 64×64->128 位摺疊乘法快路徑，`> 64 B` 切片寫入回退至主 AES 64 位路徑（128 位輸出 `finish_u128` 對狀態再做一次摺疊乘法生成高 64 位）。
 
-啟用 `std` 時，`IBuildHasher::default()` 從執行緒局部 `RandomState` 初始化的種子槽位執行無鎖黃金比例步進並摺疊派生每表獨立種子，在保持 8 位元組狀態體積的同時抵禦跨鍵/跨表雜湊洪水（對照測試見 [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)）。
+啟用 `std` 時，`IBuildHasher::default()` 從執行緒本機 `RandomState` 初始化的種子槽位執行無鎖黃金比例步进並摺疊衍生出每張表格的獨立種子，在維持 8 位元組狀態體積的同時抵禦跨鍵／跨表的雜湊洪水（對照測試請見 [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)）。
 
 ${ ./bench/detail.md }

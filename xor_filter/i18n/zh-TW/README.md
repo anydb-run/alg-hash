@@ -30,6 +30,18 @@
 
 <!-- BENCH:END -->
 
+### 跨平台向量加速對比
+
+使用 `cargo +nightly bench -p xor_filter --bench simd` 在 Apple M2 Max 上實測（262144 個鍵、10 萬次查詢，所有向量與標量路徑的結果完全一致）：
+
+- `FastLocalBloom` 命中：標量 197.35 M query/s，向量 368.69 M query/s，批次 405.07 M query/s
+- `FastLocalBloom` 未命中：標量 72.76 M query/s，向量 379.43 M query/s，批次 429.46 M query/s
+- `Ribbon` 7 位命中：標量 22.09 M query/s，向量 93.79 M query/s，批次 110.89 M query/s
+- `Ribbon` 7 位未命中：標量 22.57 M query/s，向量 93.92 M query/s，批次 112.53 M query/s
+- `Ribbon` 8 位命中：標量 26.56 M query/s，向量 175.78 M query/s，批次 247.82 M query/s
+- `Ribbon` 8 位未命中：標量 26.70 M query/s，向量 175.50 M query/s，批次 253.93 M query/s
+- `Bf8` 批次探測：命中 1046.87 M query/s，未命中 982.24 M query/s
+
 "預雜湊"表示輸入已經是 `ihash::hash64` 的 `u64`，過濾器只做一次按 seed 的位旋轉，不再計算完整雜湊。與 `xorf`、`xorfilter-rs` 對比時看這一行，三者都只測過濾器本身。"ihash key"包含每個鍵的雜湊成本，代表從原始鍵位元組進入過濾器的端到端耗時。
 
 查詢路徑每個鍵固定 3 次指紋讀取、3 次 XOR、一次比較，沒有分支。4 路批次查詢把 12 次讀取交錯排列，小分區在 L1 中時比逐條查詢快約 10%。
@@ -91,6 +103,7 @@ fn main() -> Result<(), xor_filter::Error> {
 - `Bf8::from_sorted_hashes(&hashes)`：要求嚴格遞增，省掉排序與複製，適合 SST 建置階段已經有序的 hash。
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`：從呼叫方擁有的描述符與指紋重建 owned 過濾器。呼叫方必須先校驗外層 crc32 與長度。
 - `Scratch::with_capacity(key_n)` 預留可複用暫存。`from_keys_with`、`try_from_hashes_with`、`from_sorted_hashes_with` 複用同一份暫存，避免每個分區重複分配 peeling 陣列。暫存不序列化，純建置陣列約 26 B/key，含 hash 緩衝約 34 B/key。
+- `FastLocalBloomBuilder::with_key_count(key_cnt)`（或 `with_key_count_and_bits`）：針對流式單遍構建的 64 位元組對齊區塊式布隆過濾器建構器；呼叫 `push_hash` 會直接置位，且不會快取完整的雜湊陣列，`finish()` 在輸入為空時會傳回 `None`，可使用 `byte_len_for_keys` 預先估算要配置的位元組數。
 
 ### 查詢
 
@@ -147,4 +160,4 @@ Binary Fuse 建置在極端輸入下可能失敗，回傳 `Error::BuildFailed`�
 
 指紋內容損毀無法靠佈局校驗發現。讀取端必須先校驗外層 crc32，再呼叫 `Ref::from_parts`；跳過校驗可能把存在的鍵誤判為不存在。佈局不一致回傳 `Error::InvalidLayout` 或 `Error::LengthMismatch`。
 
-實作依賴 [libm](https://crates.io/crates/libm)、[thiserror](https://crates.io/crates/thiserror) 與 [ihash](https://crates.io/crates/ihash)，均可用於 `no_std`。
+實作依賴 [fearless_simd](https://crates.io/crates/fearless_simd)、[libm](https://crates.io/crates/libm)、[thiserror](https://crates.io/crates/thiserror) 與 [ihash](https://crates.io/crates/ihash)，這些套件都可用於 `no_std`。啟用 `std` 功能時，`FastLocalBloom`、`FastBloom` 與 `Ribbon` 會透過 `fearless_simd` 自動啟用跨平台向量加速；若未啟用，則會回退到標量實作。

@@ -11,13 +11,13 @@ Hàm băm phi mã hóa thông dụng thường phải đối mặt với hai đ�
 
 `ihash` cung cấp digest nhất quán theo tiền tố 32 / 64 / 128 / 256 bit, luồng khóa streaming có độ dài tùy ý và trạng thái bảng băm 8 byte.
 
-Đầu ra giữa `x86_64`, `x86`, `aarch64`, phương án dự phòng T-table vô hướng tích hợp ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) và vector phần mềm thuần CPU ([fearless_simd](https://docs.rs/fearless_simd)) đều tương đương bit-đến-bit, hỗ trợ `#![no_std]` và xuất C ABI.
+Kết quả đầu ra tương đương từng bit giữa `x86_64`, `x86`, `aarch64`, cơ sở dự phòng T-table vô hướng tích hợp ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) và vector phần mềm thuần CPU ([fearless_simd](https://docs.rs/fearless_simd)), hỗ trợ `#![no_std]` và xuất khẩu ABI của C.
 
 ${ ./bench/overview.md }
 
 ## Sử dụng
 
-Mã ví dụ đầy đủ xem tại [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), lệnh chạy:
+Mã ví dụ hoàn chỉnh xem tại [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), lệnh chạy:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Tại sao cần bật?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, khi bật `std` thì thực thi `std::io::Read`
 - `IHasher`: `new()`, `finish_u128()`, triển khai `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (dưới `std` là hạt ngẫu nhiên độc lập cho từng luồng, dưới `no_std` dùng hạt dự phòng `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (cung cấp khi bật `std`, hỗ trợ `new()` và `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (khi bật `std` thì được cung cấp dựa trên `hashbrown`, hỗ trợ `new()` và `with_capacity(cap)`)
 
 ### Module hạt giống tường minh
 
@@ -127,7 +127,7 @@ Khi truyền vào hạt `u64` cố định, gọi hàm tương ứng dưới `ih
 ### Dự phòng thuần phần mềm và giao diện C
 
 - `ihash::cpu` (cần đặc tính `cpu`): sao chép toàn bộ hàm của module gốc, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (cần `std`, dùng chung `HashMapExt` / `HashSetExt` của module gốc) và submodule `cpu::seed`, đồng thời cung cấp các điểm vào `*_with_level`, `with_level` và `from_root_with_level` chỉ định `fearless_simd::Level` cho hàm tự do, `Stream`, `IHasher`, `IBuildHasher` và xây dựng bộ chứa có hạt.
-- `ihash::c` (cần đặc tính `c`): xuất các ký hiệu C ABI khớp với file đầu [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` cùng các điểm vào `*_seed` tương ứng), có thể chạy `cargo rustc -p ihash --release --features c --crate-type staticlib` để xây dựng thư viện tĩnh.
+- `ihash::c` (cần tính năng `c`): xuất khẩu các ký hiệu ABI của C tương ứng với tệp tiêu đề [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` và các điểm vào `*_seed` tương ứng), có thể chạy `cargo rustc -p ihash --release --features c --crate-type staticlib` để xây dựng thư viện tĩnh.
 
 ## Công tắc tính năng
 
@@ -247,12 +247,12 @@ Nửa cao 256 bit `hi` được bật theo nhu cầu bằng generic hằng thờ
 
 - AES hợp nhất hai nghĩa: thời gian biên dịch dùng `AesMode` phân biệt `PreXor` (XOR hợp nhất trước, `aarch64` `aese + aesmc` hợp nhất macro và T-table vô hướng) và `PostXor` (XOR hợp nhất sau, `x86` / `x86_64` `aesenc` / `aesenclast` gốc), vòng nóng không đưa thêm lệnh XOR.
 - Nội tuyến tĩnh và chuyển tiếp thời gian chạy: dưới `std` chuyển tiếp theo nhu cầu đến `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` hoặc T-table vô hướng; `x86` / `x86_64` khi bật `+aes,+sse2` thời gian biên dịch, `0..=128 B` nội tuyến trực tiếp, `> 128 B` vẫn tự động nâng cấp lên backend rộng hơn theo phát hiện thời gian chạy.
-- Vector thuần phần mềm ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` dùng bảng T scalar 4×1 KiB căn chỉnh 64 byte ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` dùng chia khối dải 4 / 8 luồng, `> 2048 B` mỗi lô 32 bộ dải kép xoay vòng tại chỗ 4 lát trạng thái 64B để đẩy 16 luồng trạng thái nhằm loại bỏ tràn register; `>= 64 B` xuất streaming dùng 4 khối song song 3 vòng SIMD CTR; dựa trên [fearless_simd](https://docs.rs/fearless_simd) phân phối biên dịch có điều kiện không gắn nền tảng, backend tra bảng byte rộng (NEON `TBL4`, AVX-512, WASM) dùng S-box bảng đầy, AVX2 / SSE4.2 dùng tra bảng tháp miền tổ hợp `GF((2^4)^2)`, khi không có shuffle byte phần cứng thì tự động hoàn quy bảng T scalar, kết quả khớp từng bit.
+- Vector phần mềm thuần ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` dùng T-table vô hướng 4×1 KiB căn chỉnh 64 byte ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` dùng phân khối dải 4/8 luồng; `> 2048 B` luân chuyển tại chỗ 16 luồng trạng thái bằng cách xử lý từng lô 32 nhóm dải kép trên 4 nhóm lát cắt trạng thái 64B để loại bỏ tràn thanh ghi; `>= 64 B` đầu ra luồng dùng 4 khối song song chạy 3 vòng SIMD CTR; phân phối biên dịch không điều kiện nền tảng dựa trên [fearless_simd](https://docs.rs/fearless_simd), backend tra bảng byte rộng (NEON `TBL4`, AVX-512, WASM) dùng S-box toàn bảng, AVX2 / SSE4.2 dùng tra bảng tháp trường hợp thành `GF((2^4)^2)`, khi không có hoán vị byte phần cứng tự động chuyển về T-table vô hướng, kết quả tương đương từng bit.
 
 ### Trạng thái bảng băm và cách ly hạt
 
 `IHasher` nén trạng thái luồng thành một `u64` 8 byte: số nguyên cố định và ghi lát cắt `0..=64 B` đi đường nhanh nhân gấp 64×64->128 bit, ghi lát cắt `> 64 B` dự phòng về đường AES chính 64 bit (đầu ra 128 bit `finish_u128` thực hiện thêm một lần nhân gấp lên trạng thái để sinh 64 bit cao).
 
-Khi bật `std`, `IBuildHasher::default()` thực hiện bước tiến tỷ lệ vàng không khóa từ ô hạt được khởi tạo bởi `RandomState` cục bộ luồng và gấp để dẫn xuất hạt độc lập cho từng bảng, trong khi giữ kích thước trạng thái 8 byte đồng thời chống ngập băm xuyên khóa/xuyên bảng (xem test đối chiếu tại [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Khi bật `std`, `IBuildHasher::default()` thực hiện bước tiến tỷ lệ vàng không khóa từ khe chứa hạt giống được khởi tạo bởi `RandomState` cục bộ luồng, rồi gấp rút ra hạt giống độc lập cho mỗi bảng; vừa duy trì dung lượng trạng thái 8 byte vừa chống lại tấn công tràn băm xuyên khóa/xuyên bảng (xem bài kiểm tra đối chứng tại [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

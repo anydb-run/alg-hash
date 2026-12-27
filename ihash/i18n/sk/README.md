@@ -11,13 +11,13 @@ Univerzálne nekryptografické hašovacie funkcie často čelia dvom typom inži
 
 `ihash` poskytuje 32 / 64 / 128 / 256-bitové prefixovo konzistentné digesty, prúdový kľúčový tok ľubovoľnej dĺžky a 8-bajtový stav hašovacej tabuľky.
 
-Výstup je bitovo identický medzi `x86_64`, `x86`, `aarch64`, vstavanou skalárnou T-table zálohou ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) a čisto CPU softvérovými vektormi ([fearless_simd](https://docs.rs/fearless_simd)); podporuje `#![no_std]` a export C ABI.
+Výstup je po bitoch identický medzi `x86_64`, `x86`, `aarch64`, vstavanou skalárnou zálohou T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) a čistým softvérovým vektorovým riešením pre CPU ([fearless_simd](https://docs.rs/fearless_simd)); podporuje `#![no_std]` a export cez C ABI.
 
 ${ ./bench/overview.md }
 
 ## Použitie
 
-Kompletný ukážkový kód je v [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), príkaz na spustenie:
+Úplný ukážkový kód nájdete v [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); príkaz na spustenie:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Prečo je potrebné to zapnúť?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, pri zapnutom `std` implementuje `std::io::Read`
 - `IHasher`: `new()`, `finish_u128()`, implementuje `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (v `std` náhodné nezávislé semeno pre každé vlákno, v `no_std` záložné semeno `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (poskytované pri zapnutom `std`, podporujú `new()` a `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (pri zapnutom `std` poskytované na báze `hashbrown`, podporujú `new()` a `with_capacity(cap)`)
 
 ### Modul s explicitným seedom
 
@@ -127,7 +127,7 @@ Pri odovzdaní pevného semena `u64` volajte príslušnú funkciu v `ihash::seed
 ### Čisto softvérová záloha a C rozhranie
 
 - `ihash::cpu` (vyžaduje feature `cpu`): zrkadlí všetky funkcie koreňového modulu, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (vyžaduje `std`, zdieľa koreňové `HashMapExt` / `HashSetExt`) a podmodul `cpu::seed` a pre voľné funkcie, `Stream`, `IHasher`, `IBuildHasher` a konštrukciu kolekcií so semenom poskytuje vstupy `*_with_level`, `with_level` a `from_root_with_level` s určeným `fearless_simd::Level`.
-- `ihash::c` (vyžaduje feature `c`): exportuje symboly C ABI zhodné s hlavičkovým súborom [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` a zodpovedajúce vstupy `*_seed`); statickú knižnicu možno zostaviť príkazom `cargo rustc -p ihash --release --features c --crate-type staticlib`.
+- `ihash::c` (vyžaduje feature `c`): exportuje symboly C ABI zhodné s hlavičkovým súborom [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` a zodpovedajúce vstupné body `*_seed`); statickú knižnicu možno zostaviť príkazom `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Prepínače funkcií
 
@@ -247,12 +247,12 @@ V nasledujúcom texte `F(x) = MixColumns(ShiftRows(SubBytes(x)))` označuje úpl
 
 - Fúzia AES s dvojitou sémantikou: v čase kompilácie `AesMode` rozlišuje poradie XOR fúzie `PreXor` (`aarch64` natívna makro-fúzia `aese + aesmc` a skalárna T-table) a `PostXor` (`x86` / `x86_64` natívne `aesenc` / `aesenclast`); horúca slučka nepridáva žiadne dodatočné XOR inštrukcie.
 - Statické inlineovanie a dispatch za behu: v `std` sa podľa potreby dispatchuje na `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` alebo skalárnu T-table; pri `x86` / `x86_64` so zapnutým `+aes,+sse2` v čase kompilácie sa `0..=128 B` priamo inlineuje a `> 128 B` sa stále automaticky povýši podľa detekcie za behu na širší backend.
-- Čisto softvérový vektor ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` používa 64-bajtovú zarovnanú skalárnu T-tabuľu 4×1 KiB ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` používa 4/8-ciestový pásový rozklad, `> 2048 B` postupuje v dávkach po 32 pásových dvojiciach na 4 sady 64B stavových rezov, in-place rotáciou 16-ciestového stavu eliminuje prepad registrov; `>= 64 B` prúdový výstup prechádza 4 paralelnými blokmi s 3 kolami SIMD CTR; na základe [fearless_simd](https://docs.rs/fearless_simd) s dispečovaním bez platformnej podmienenej kompilácie, širokobytové záznamové backendy (NEON `TBL4`, AVX-512, WASM) používajú celú S-box tabuľu, AVX2 / SSE4.2 používajú vežovú tabuľu v kompozitnom poli `GF((2^4)^2)`, pri absencii hardvérovej permutácie bajtov automaticky prepnú na skalárnu T-tabuľu, výsledky sú bitovo identické.
+- Čisté softvérové vektorové riešenie ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): pri `<= 128 B` používa 4 × 1 KiB skalárnu T-table so zarovnaním na 64 bajtov ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); pri `129..=2048 B` využíva 4- alebo 8-cestné pásové blokovanie; pri `> 2048 B` v každej dávke 32 dvojíc pásov lokálne rotuje 4 skupiny 64B stavových reznov a postupuje cez 16 ciest stavu, čím sa eliminuje pretečenie registrov; pri streamovacom výstupe `>= 64 B` využíva 4 paralelné bloky a 3 kolá SIMD CTR; na základe [fearless_simd](https://docs.rs/fearless_simd) bez podmieneného kompilovania podľa platformy – backendy s tabuľkovým vyhľadávaním širokých bajtov (NEON `TBL4`, AVX-512, WASM) používajú úplnú S-box tabuľku, AVX2 / SSE4.2 používajú vežové tabuľkové vyhľadávanie v kompozitnom poli `GF((2^4)^2)`; pri absencii hardvérového premiešavania bajtov sa automaticky prechádza na skalárnu T-table, výsledky sú po bitoch identické.
 
 ### Stav hašovacej tabuľky a izolácia semena
 
 `IHasher` komprimuje prúdový stav na jediný 8-bajtový `u64`: zápisy celých čísel pevnej dĺžky a rezov `0..=64 B` prechádzajú rýchlou cestou zloženého násobenia 64×64->128 bitov; zápisy rezov `> 64 B` sa vracajú k hlavnej 64-bitovej AES ceste (128-bitový výstup `finish_u128` vykoná na stave ďalšie zložené násobenie na generovanie horných 64 bitov).
 
-Pri zapnutom `std` vykonáva `IBuildHasher::default()` z slotu semena inicializovaného lokálnym `RandomState` vlákna bezuzamknutý zlatým rezom krokovanie a zloženým násobením odvádza nezávislé semeno pre každú tabuľku; pri zachovaní 8-bajtovej veľkosti stavu odoláva hašovacím floodom naprieč kľúčmi/tabuľkami (kontrastný test pozri [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Pri zapnutom `std` vykoná `IBuildHasher::default()` bezblokový krok zlatého rezu zo slotu so seedom inicializovaného pomocou vlákno-lokálneho `RandomState` a zložením odvodené nezávislé seedy pre jednotlivé tabuľky; tým pri zachovaní objemu stavu 8 bajtov odoláva hashovému záplavu naprieč kľúčmi aj tabuľkami (porovnávacie testy pozri v [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

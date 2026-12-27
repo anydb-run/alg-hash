@@ -11,13 +11,13 @@
 
 `ihash`-ը ապահովում է 32 / 64 / 128 / 256 բիթանոց նախածանցի հետ համապատասխանող ամփոփումներ, կամայական երկարության հոսքային բանալիի հոսք և 8 բայթանոց հեշ-աղյուսակի վիճակ։
 
-`x86_64`, `x86`, `aarch64`, ներկապակեվորված սկալյար T-table ֆոլբեքը ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) և մաքուր CPU սոփիստվարված վեկտորայինը ([fearless_simd](https://docs.rs/fearless_simd)) միջև արտաքները բիտ առ բիտ հավասար են, աջակցում է `#![no_std]`-ին և C ABI արտագոյացմանը։
+Արդյունքը բիթ առ բիթ համարժեք է `x86_64`, `x86`, `aarch64`, ներկառուցված սկալյար T-table պահուստային լուծումը ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) և մաքուր CPU-ի ծրագրային վեկտորային լուծումը ([fearless_simd](https://docs.rs/fearless_simd)) միջև. աջակցում է `#![no_std]`-ին և C ABI արտահանմանը։
 
 ${ ./bench/overview.md }
 
 ## Օգտագործում
 
-Լիակատար օրինակային ծրագիրը տեսեք [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), կատարման հրամանը՝
+Ամբողջական օրինակի կոդը տես [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), գործարկման հրամանը՝
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`. `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, `std`-ի ակտիվացման դեպքում կատարում է `std::io::Read`
 - `IHasher`՝ `new()`, `finish_u128()`, իրականացնում է `core::hash::Hasher`
 - `IBuildHasher`՝ `new()`, `default()` (`std`-ում՝ յուրաքանչյուր ֆոլայի համար բաց թողնված անկախ բանալի, `no_std`-ում՝ վերադարձ բանալի `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (`std`-ը ակտիվ էլիս առաջարկվում են, աջակցում են `new()` և `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (երբ `std`-ը միացված է, ապա հասանելի է `hashbrown`-ի հիման վրա, աջակցում է `new()` և `with_capacity(cap)` գործաղներին)
 
 ### Բացահայտ սերմի մոդուլ
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### Մաքուր ծրագրային պահուստ և C ինտերֆեյս
 
 - `ihash::cpu` (պահանջվում է `cpu` ատրիբուտը)՝ թվային արտապատկերում է լոգարիթմի բոլոր ֆունկցիաները, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (պահանջվում է `std`, կիսում է լոգարիթմի `HashMapExt` / `HashSetExt`-ը) և `cpu::seed` ենթամոդուլը, ինչպես նաև ապահովում է `fearless_simd::Level` նշանակված `*_with_level`, `with_level` և `from_root_with_level` մուտքերի համար ազատ ֆունկցիաների, `Stream`-ի, `IHasher`-ի, `IBuildHasher`-ի և բանալիով հավաքածուների կոնստրուկտորների համար։
-- `ihash::c` (պահանջվում է `c` ատրիբուտը)՝ արտագոյացնում է C ABI սիմվոլներ, որոնք համապատասխանում են [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) գլխավոր ֆայլին (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` և համապատասխան `*_seed` մուտքեր), կարելի է գործարկել `cargo rustc -p ihash --release --features c --crate-type staticlib` ստատիկ գրադարան կառուցելու համար։
+- `ihash::c` (պահանջվում է `c` հատկությունը). Արտահանում է [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) գլխավոր ֆայլին համապատասխանող C ABI նշաններ (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` և համապատասխան `*_seed` մուտքային կետեր). Կարելի է կառուցել ստատիկ գրադարան՝ կատարելով `cargo rustc -p ihash --release --features c --crate-type staticlib` հրամանը։
 
 ## Ֆիչերի անջատիչներ
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - Երկակի իմաստաբանության AES միաձուլում. կոմպիլյացիայի ժամանակ `AesMode`-ի միջոցով տարբերվում է `PreXor`-ի (`aarch64`-ի բնիկ `aese + aesmc` մակրո-միաձուլում և սկալյար T-table) և `PostXor`-ի (`x86` / `x86_64`-ի բնիկ `aesenc` / `aesenclast`) XOR-ի միաձուլման հերթականությունը, իսկ տաք ցիկլում լրացուցիչ XOR հրահանգ չի ներմուծվում։
 - Ստատիկ ներկապկում և գործարկման ժամանակի հանձնում. `std`-ում ըստ անհրաժեշտության հանձնում է `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` կամ սկալյար T-table. `x86` / `x86_64` հավելագրման ժամանակ `+aes,+sse2` ակտիվ էլ `0..=128 B` ուղղակիորեն ներկապկվում է, `> 128 B` դեռևս գործարկման ժամանակի արտազոտմամբ ավտոմատ ըստգետնվում է ավելի լայք հետին մաս։
-- Համակարգչային վեկտոր ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu))՝ `<= 128 B` 64 բայտանոց հավասարակամ 4×1 KiB սանձասից T-table է ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` 4 / 8 ոլոք շերտավոր բլոկավորում, `> 2048 B` յուրաքանչյուր պարկում 32 զույգ շերտային խմբերով 4 խումբ 64B վիճակային հատվածներ տեղում պտույտով առաջխաղում են 16 ոլոք վիճակ՝ ռեգիստրի թուրքումնեզերքի համար, `>= 64 B` հոսքային ելք՝ 4 բլոկանոց զուգահեռ 3 շրջանակ SIMD CTR; հիմնված [fearless_simd](https://docs.rs/fearless_simd)-ի վրա՝ զրոյական պլատֆորմային պայմանական հավելվածային դիսպաչ, լայն բայտային փնտրտեյբլ ապահովիչները (NEON `TBL4`, AVX-512, WASM) ամբողջական S-box աղյուսակ են օգտագործում, AVX2 / SSE4.2՝ `GF((2^4)^2)` խառը դոմենային աշտարակային փնտրտեյբլ, ամրագործային բայտային փոփոխական բացակայության դեպքում ավտոմատ վերադարձ սանձասից T-table, արդյունքները բիտ-կայուն են։
+- Միայն ծրագրային վեկտոր ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu))՝ `<= 128 B` դեպքում՝ 64 բայթ առաղված 4×1 KiB սկալյար T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs))։ `129..=2048 B` դեպքում՝ 4 / 8 ճյուղաձև շերտավոր բեռնում, `> 2048 B` դեպքում՝ յուրաքանչյուր պարտիայում 32 զույգ կրկնակի շերտերի վրա 4 խմբի 64B վիճակի հատվածները տեղում փոխարինվող 16 ճյուղաձև վիճակների առաջխաղացում է՝ ռեգիստրի արտահոսքը վերացնելու համար։ `>= 64 B` դեպքում՝ հոսանքային ելքի համար 4 բլոկու զուգահեռ 3 փուլանի SIMD CTR է։ [fearless_simd](https://docs.rs/fearless_simd) հիմքով զրյուն պլատֆորմային շահեցվածքային կոմպիլյացիոն բաշխում՝ լայն բայթային տաբլիկայի ֆոնային մաս (NEON `TBL4`, AVX-512, WASM) ամբողջական S-box տաբլիկ է օգտագործում, AVX2 / SSE4.2-ը՝ `GF((2^4)^2)` բաղակցված դոմենի ապակառուցվածքային տաբլիկ, արտաբաժանման բայթերի քայքայում հաշվեվածքի բացարձակության դեպքում ավտոմատ վերադարձ սկալյար T-table։ Արդյունքները բիտական մակարդակով նույնական են.
 
 ### Հաշիմի աղյուսակի վիճակ և բանալու մեկուսացում
 
 `IHasher`-ը հոսքային վիճակը սեղմում է մեկ 8 բայթի `u64`. Ֆիքսված երկարության ամբողջ թվերի և `0..=64 B` կտորների գրանցումը անցնում է 64×64->128 բիթ ծուրմված բազմապատկման արագ ճանապարհով, `> 64 B` կտորների գրանցումը վերադառնում է հիմնական AES 64-բիթային ճանապարհ (128-բիթ արտաք `finish_u128` վիճակի վրա մեկ ևս ծուրմված բազմապատկում է կատարում բարձր 64 բիթերի առաջացման համար)։
 
-`std`-ը ակտիվ էլ `IBuildHasher::default()` թրեդ-լոկալ `RandomState` սկզբնավորված բանալու բջից կատարում է առանց արգելափակիչ ոսկե հարաբերության քայլում և ծուրմումով առաջացնում յուրաքանչյուր աղյուսակի անկախ բանալի, պահպանելով 8 բայթի վիճակի ծավալը միաժամանակ դիմակայելով բանալիների/աղյուսակների միջև հաշիմի հարձակումներ (համեմատական թեստեր՝ [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs))։
+`std` ակտիվացված դեպքում `IBuildHasher::default()` ֆոնային յուրահատուկ `RandomState` սեդ բաժիններից առանց արգելափակումների ոսկե հարաբերության քայլ կատարում է և ամփոփումից արդյունավորում է յուրաքանչյուր տաբլիկի անկախ սեդ՝ 8 բայթ վիճակի ծավալը պահպանելով մեկնաբանության/տաբլիկի միջև հաշեվածքային հարձակումների հեղեղների դեմ ապրկուհար (համեմատական փորձեր [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs))։
 
 ${ ./bench/detail.md }

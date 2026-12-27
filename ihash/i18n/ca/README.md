@@ -11,13 +11,13 @@ Les funcions de hash generals no criptogràfiques solen enfrontar-se a dos tipus
 
 `ihash` ofere resums consistents de prefix de 32 / 64 / 128 / 256 bits, fluxos de claus de longitud arbitrària i un estat de taula de hash de 8 bytes.
 
-La sortida és idèntica bit a bit entre `x86_64`, `x86`, `aarch64`, el retrocés escalar intern T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) i el vectori pur de programari CPU ([fearless_simd](https://docs.rs/fearless_simd)), i s'exporta mitjançant `#![no_std]` i C ABI.
+La sortida és idèntica bit a bit entre `x86_64`, `x86`, `aarch64`, el recurs de reserva T-table escalar integrat ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) i els vectors de programari pur de CPU ([fearless_simd](https://docs.rs/fearless_simd)); admet `#![no_std]` i l'exportació per ABI de C.
 
 ${ ./bench/overview.md }
 
 ## Ús
 
-El codi d'exemple complet es troba a [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), comandament d'execució:
+El codi d'exemple complet es troba a [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); ordre d'execució:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Per què cal activar-ho?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; implementa `std::io::Read` quan `std` està activat
 - `IHasher`: `new()`, `finish_u128()`, implementa `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (amb `std` assigna una llavor aleatòria i independent per fil, amb `no_std` retrocedeix a la llavor `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (disponibles quan s'habilita `std`, admeten `new()` i `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (quan s'activa `std`, es proporcionen sobre `hashbrown` i admeten `new()` i `with_capacity(cap)`)
 
 ### Mòduls amb llavor explícita
 
@@ -127,7 +127,7 @@ En passar una llavor `u64` fixa, es criden les funcions corresponents del mòdul
 ### Suport purament per programari i interfície C
 
 - `ihash::cpu` (requereix la característica `cpu`): reflecteix totes les funcions del mòdul arrel, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (requereix `std`, comparteix `HashMapExt` / `HashSetExt` del mòdul arrel) i el submòdul `cpu::seed`, i proporciona entrades `*_with_level`, `with_level` i `from_root_with_level` que especifiquen un nivell `fearless_simd::Level` per a funcions lliures, `Stream`, `IHasher`, `IBuildHasher` i construccions de conjunts amb llavor.
-- `ihash::c` (requereix la característica `c`): exporta símbols C ABI coherents amb el fitxer d'encapçalament [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` i les entrades `*_seed` corresponents); es pot executar `cargo rustc -p ihash --release --features c --crate-type staticlib` per compilar una biblioteca estàtica.
+- `ihash::c` (requereix la característica `c`): exporta els símbols ABI de C coherents amb el fitxer d'inclusió [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` i els punts d'entrada `*_seed` corresponents); es pot compilar una biblioteca estàtica amb `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Interruptors de funcions (features)
 
@@ -247,12 +247,12 @@ La meitat alta de 256 bits `hi` s'activa sota demanda mitjançant el genèric de
 
 - Fusió AES de doble semàntica: en temps de compilació, `AesMode` distingeix l'ordre de fusió XOR `PreXor` (macrofusió `aese + aesmc` nativa d'`aarch64` i T-table escalar) i `PostXor` (`aesenc` / `aesenclast` natius de `x86` / `x86_64`); el bucle calent no introdueix instruccions XOR addicionals.
 - Inlinatge estàtic i despessa en temps d'execució: amb `std`, es despessa sota demanda a `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` o T-table escalar; per a `x86` / `x86_64` amb `+aes,+sse2` activat en temps de compilació, `0..=128 B` s'inlinen directament, i `> 128 B` encara es detecta en temps d'execució per a l'actualització automàtica a un backend més ampli.
-- Vector purament de programari ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` utilitza una T-table escalar de 4×1 KiB alineada a 64 bytes ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` utilitza partició en franges de 4 / 8 vies; `> 2048 B` rota in situ 4 tallors d'estat de 64 B per avançar 16 vies d'estat en tanda de 32 parells de franges dobles per eliminar el vessament de registres; `>= 64 B` la sortida en flux utilitza 4 blocs en paral·lel amb 3 rondes de SIMD CTR; amb despèix condicional de compilació zero per plataforma basat en [fearless_simd](https://docs.rs/fearless_simd), els bucles de taula de bytes amples (NEON `TBL4`, AVX-512, WASM) utilitzen la S-box de taula completa, mentre AVX2 / SSE4.2 utilitzen cerca de taula en torres de domini compost `GF((2^4)^2)`; en absència de barreja de bytes per maquinari, es torna automàticament a la T-table escalar, amb resultats que coincideixen bit a bit.
+- Vectors de programari pur ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): per a `<= 128 B` s'utilitza una T-table escalar de 4×1 KiB alineada a 64 bytes ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); per a `129..=2048 B`, blocs de franjes de 4 o 8 vies; per a `> 2048 B`, cada lot de 32 grups de doble franja fa girar in situ 4 trossos d'estat de 64 B per avançar 16 estats i evitar el vessament de registres; per a sortides en flux de `>= 64 B`, s'executen 4 blocs en paral·lel durant 3 rondes de SIMD CTR; la distribució es compila condicionalment sense cap dependència de plataforma gràcies a [fearless_simd](https://docs.rs/fearless_simd): els backends de cerca en taula de bytes amples (NEON `TBL4`, AVX-512, WASM) utilitzen la S-box de taula completa; AVX2 / SSE4.2 utilitzen cerca en taula en torre de cossos compostos `GF((2^4)^2)`; quan no hi ha barreja de bytes per maquinari, es torna automàticament a la T-table escalar, amb resultats idèntics bit a bit.
 
 ### Estat de taula de hash i aïllament de llavors
 
 `IHasher` comprimeix l'estat de flux en un únic `u64` de 8 bytes: l'escriptura d'enters de longitud fixa i tirades de `0..=64 B` utilitza el camí ràpid de multiplicació plegada 64×64→128 bits, i l'escriptura de tirades `> 64 B` retrocedeix al camí principal AES de 64 bits (la sortida de 128 bits `finish_u128` aplica una altra multiplicació plegada a l'estat per generar els 64 bits alts).
 
-Amb `std` habilitat, `IBuildHasher::default()` executa un pas sense bloqueig de proporció àuria des del ranura de llavor inicialitzada per `RandomState` local del fil i deriva una llavor independent per taula mitjançant plegament, resistint al mateix temps les inundacions de hash entre claus/taules (mantenint la mida d'estat de 8 bytes; vegeu les proves de control a [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Quan s'activa `std`, `IBuildHasher::default()` executa un pas de la proporció àuria sense bloqueig des de la ranura de llavor inicialitzada pel `RandomState` local del fil i en deriva una llavor independent per a cada taula, mantenint un volum d'estat de 8 bytes i protegint alhora contra inundacions de hash entre claus i entre taules (proves comparatives a [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

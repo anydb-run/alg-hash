@@ -11,13 +11,13 @@ Yleiset ei-kryptografiset tiivisteet kohtaavat tyypillisesti kaksi insinöörist
 
 `ihash` tarjoaa 32 / 64 / 128 / 256-bittiset etuliiteyhtenäiset tiivistelmät, minkä pituisen streamausavainvirran sekä 8-tavuisen hakutaulutilan.
 
-Tulos on bittitarkasti identtinen `x86_64`, `x86`, `aarch64`, sisäänrakennetun skalaarisen T-taulu-varaltauskennon ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ja puhtaan CPU-ohjelmistovectorin ([fearless_simd](https://docs.rs/fearless_simd)) välillä; tukee `#![no_std]`-ympäristöä ja C-ABI-vientiä.
+Tulostulot ovat bit-tasolla identtisiä `x86_64`:n, `x86`:n, `aarch64`:n, sisäänrakennetun skalaarisen T-taulukon varajärjestelmän ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ja puhtaasti CPU-ohjelmistovektorin ([fearless_simd](https://docs.rs/fearless_simd)) välillä; tukee `#![no_std]`-asetusta ja C ABI -exporttia.
 
 ${ ./bench/overview.md }
 
 ## Käyttö
 
-Koko esimerkikoodi löytyy osoitteesta [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), suorituskomento:
+Koko esimerkkikoodi löytyy kohteesta [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), suorituskomento:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Miksi se on otettava käyttöön?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, toteuttaa `std::io::Read`-rajapinnan, kun `std` on käytössä
 - `IHasher`: `new()`, `finish_u128()`, toteuttaa `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (`std`-ympäristössä jokaiselle lankalle satunnainen itsenäinen siemen; `no_std`-ympäristössä palautetaan siemen `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (tarjotaan kun `std` on käytössä; tukee `new()`- ja `with_capacity(cap)`-rakennusta)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt` ja `HashSetExt` (käytettävissä, kun `std` on otettu käyttöön; perustuvat `hashbrown`-kirjastoon, tukevat `new()`- ja `with_capacity(cap)`-menetelmiä)
 
 ### Eksplisiittisen siemenen moduuli
 
@@ -127,7 +127,7 @@ Kiinteän `u64`-siemenen syöttämisessä kutsuta vastaavaa funktiota moduulista
 ### Puhtaan ohjelmiston varamenetelmä ja C-rajapinta
 
 - `ihash::cpu` (vaatii ominaisuuden `cpu`): peilaa juurimodulin kaikki funktiot, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (vaatii `std`:n, jakaa juurimodulin `HashMapExt` / `HashSetExt`-laajennukset) sekä `cpu::seed`-alimoduulin ja tarjoaa `*_with_level`-, `with_level`- ja `from_root_with_level`-silmäukset vapaille funktioille, `Stream`ille, `IHasher`ille, `IBuildHasher`ille ja siemenellä varustetuille joukkorakentajille, määritäten `fearless_simd::Level`-tasot.
-- `ihash::c` (vaatii ominaisuuden `c`): vie C-ABI-symbolit, jotka vastaavat otsikkotiedoston [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) sisältöä (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` ja vastaavat `*_seed`-silmäukset); staattisen kirjaston kääntämiseen käytetään komentoa `cargo rustc -p ihash --release --features c --crate-type staticlib`.
+- `ihash::c` (vaatii ominaisuuden `c`): exporttaa C ABI -symbolit, jotka vastaavat otsikkotiedostossa [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) määriteltyjä symboleja (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` sekä vastaavat `*_seed`-alkupisteet); staattisen kirjaston voi koota komennolla `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Ominaisuuskytkimet
 
@@ -247,12 +247,12 @@ Neljän ajoradan tila `[l0, l1, l2, l3]` syötetään asymmetriseen lopputason l
 
 - Kaksisemanttinen AES-sulautus: käännösajalla `AesMode` erottaa `PreXor` (`aarch64`:n natiivi `aese + aesmc` makrosulautus ja skalaarinen T-taulu) ja `PostXor` (`x86` / `x86_64` natiivi `aesenc` / `aesenclast`) XOR-sulautusjärjestys, joten kuumakierros ei sisälly lisä-XOR-ohjeita.
 - Staattinen sisällys ja suoritusajan jaotus: `std`:n alaisella jaotellaan tarpeen mukaan `AVX-512F + VAES`-, `AVX2 + VAES`-, `AVX + AES`-, `SSE2 + AES`-, `ARMv8 AES + NEON`- tai skalaarisen T-taulun toteutuksiin; `x86` / `x86_64` käännösajalla `+aes,+sse2` otettuna, `0..=128 B` sisällytetään suoraan ja `> 128 B` päivitetään automaattisesti suoritusajan tunnistuksen perusteella laajempaan backendiin.
-- Pelkka ohjelmistovektorointi ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` käyttää 64 tavun alinnutta 4×1 KiB skalaari T-taulua ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` käyttää 4 / 8-kanavaista kaistojakoa, `> 2048 B` käsittelee 32 kaksikaistaa erää kerralla ja pyöräyttää 4×64 B tilaleikkauksia paikallaan eteenpäin 16-kanavaista tilaa välttääkseen rekisteriylivuodot; `>= 64 B` virtausulostulo käyttää 4 lohkoa yhdessä 3 kierroksen SIMD CTR:ää; perustuu [fearless_simd](https://docs.rs/fearless_simd):hin ja käyttää nolla-alustaehtoja käännösajoitukseen, leveätavutauluhaku-taustapää (NEON `TBL4`, AVX-512, WASM) käyttää täyttä S-box-taulua, AVX2 / SSE4.2 käyttää `GF((2^4)^2)` yhdistealuen tornirakenteista tauluhakua, ilman laitetukea tavujen sekaamiseksi siirrytään automaattisesti skalaari T-tauluun, ja tulokset ovat bitittain identtisiä.
+- Puhtaasti ohjelmistovektorit ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` käyttää 64 tavun kohdistettuja 4×1 KiB:n skalaarisia T-taulukoita ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` käyttää 4- tai 8-tieistä kaistajakoa; `> 2048 B` käsittelee 32 kaistaparia kerrallaan ja pyörittää 4×64 B:n tilaleikkauksia paikallaan 16-tieisessä tilassa poistaakseen rekisteriylivuodon; `>= 64 B` -suoratoisto käyttää 4 rinnakkaislohkota ja 3 SIMD CTR-kiertoa; [fearless_simd](https://docs.rs/fearless_simd) -pohjainen alustariippumaton kompileerausohjaus ilman alustakohtaisia ehtoja: laajien tavujen taulukotakapuolet (NEON `TBL4`, AVX-512, WASM) käyttävät täyttä S-box-taulukkoa, AVX2 / SSE4.2 käyttävät `GF((2^4)^2)`-komposiittialueen porrastaustaulukkoa, ja ilman laitteistojen tavukokoonpanoa palautetaan automaattisesti skalaariseen T-taulukkoon; tulokset ovat bit-tasolla identtiset.
 
 ### Hajautustaulun tila ja siemenen eristys
 
 `IHasher` tiivistää virran tilan yhdeksi 8 tavun `u64`:ksi: kiinteän pituuden kokonaisluvut ja `0..=64 B` sivulliset kirjoitukset käyttävät 64×64->128 bittin käärivän kertomisen kuumapolkua; `> 64 B` sivulliset kirjoitukset palaavat pää-AES 64 bittin polkuun (128 bittin tulos `finish_u128` suorittaa yhden lisäävän käärivän kertomisen ylemmän 64 bittin luomiseksi).
 
-Kun `std` on käytössä, `IBuildHasher::default()` suoritaa lukitusvapaan kultasuhteen askelmat jokaiselle lankalle alustetuun `RandomState`-siemenpaikkaan, johtaen jokaiselle taululle itsenäisiä siemeniä säilyttäen 8 tavun tilan kokoon suojaten key-cross- ja taulu-cross-hajautushuomaista (vastustajattomat testit [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Kun `std` on otettu käyttöön, `IBuildHasher::default()` suorittaa lukitukattoman kultaisen suhteen askeloinnin säiekohtaisesta `RandomState`:sta alustetuista siementä kohdista ja taittaa niistä riippumattomat kunkin taulukon siemenarvot. Näin se suojaa eri avainten ja taulukoiden välistä hash-tulvaa säilyttäen 8 tavun tilakoon (vertailutesti: [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

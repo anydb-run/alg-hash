@@ -11,13 +11,13 @@ Az általános, nem titkosító hash-eknél két típusú mérnöki kompromisszu
 
 A `ihash` 32 / 64 / 128 / 256 bites előtag-konzisztens kivonatot, tetszőleges hosszúságú streamelt kulcsfolyamot és 8 bájtos hash-tábla állapotot biztosít.
 
-A kimenet bitről-bitre azonos `x86_64`, `x86`, `aarch64`, beépített skaláris T-tábla tartalék ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) és tiszta CPU szoftveres vektoros ([fearless_simd](https://docs.rs/fearless_simd)) között; támogatja a `#![no_std]` és C ABI exportot.
+Kimenet az `x86_64`, `x86`, `aarch64`, a beépített skalár T-táblás háttértároló ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) és a tisztán szoftveres CPU-vektoros ([fearless_simd](https://docs.rs/fearless_simd)) között bitenként azonos; támogatja a `#![no_std]`-t és a C ABI szerinti exportálást.
 
 ${ ./bench/overview.md }
 
 ## Használat
 
-A teljes példakód a [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) fájlban található, futtatási parancs:
+A teljes példakód a [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) fájlban található; futtatási parancs:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Mire van szükség az engedélyezéshez?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, a `std` engedélyezésekor a `std::io::Read` implementációja
 - `IHasher`: `new()`, `finish_u128()`, implementálja a `core::hash::Hasher`-t
 - `IBuildHasher`: `new()`, `default()` (`std` alatt minden szál számára egyedi véletlen mag; `no_std` alatt a mag `0`-ra esik vissza)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (`std` engedélyezésekor érhető el; támogatja a `new()` és a `with_capacity(cap)` hívást)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (a `std` engedélyezésekor `hashbrown` alapján biztosítva, támogatja a `new()` és a `with_capacity(cap)` metódust)
 
 ### Explicit seed modul
 
@@ -127,7 +127,7 @@ Rögzített `u64` mag átadásakor az `ihash::seed` almodulustban található me
 ### Tisztán szoftveres tartalék és C interfész
 
 - `ihash::cpu` (a `cpu` feature szükséges): a gyök-modul teljes függvénykörét, a `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (a `std` szükséges, a gyök-modul `HashMapExt` / `HashSetExt`-jével közös) és a `cpu::seed` almodult tükrözi; a szabad függvények, `Stream`, `IHasher`, `IBuildHasher` és a maggal ellátott halmazkonstrukció számára `fearless_simd::Level`-t megadva elérhető a `*_with_level`, `with_level` és `from_root_with_level` bejárás.
-- `ihash::c` (a `c` feature szükséges): a [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) fejlappal egyezően exportálja a C ABI szimbólumokat (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` és a megfelelő `*_seed` belépési pontok); a statikus könyvtár buildeléséhez: `cargo rustc -p ihash --release --features c --crate-type staticlib`.
+- `ihash::c` (a `c` funkció szükséges): C ABI szimbólumok exportálása, amelyek megegyeznek az [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) fejlécfájllal (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` és a hozzájuk tartozó `*_seed` belépési pontok); statikus könyvtár építhető a `cargo rustc -p ihash --release --features c --crate-type staticlib` paranccsal.
 
 ## Feature-kapcsolók
 
@@ -247,12 +247,12 @@ A `hash_xof` és a `Stream` a `hash256` kimenetének 32 bájtját használja `ro
 
 - Két szempontú AES-egyesítés: fordítási idején az `AesMode` megkülönbözteti a `PreXor`-t (`aarch64` natív `aese + aesmc` makro-egyesítés és skaláris T-tábla) a `PostXor`-tól (`x86` / `x86_64` natív `aesenc` / `aesenclast`) XOR-egyesítési sorrendben; a kritikus ciklus nem tartalmaz plusz XOR-utistáslásot.
 - Statikus inline-olás és futásidejű diszpácsolás: `std` alatt igény szerint `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` vagy skaláris T-táblára diszpácsol; `x86` / `x86_64`-on fordítási idején `+aes,+sse2` engedélyezésekor a `0..=128 B` közvetlenül inline-olódik, a `> 128 B` pedig futásidejű felfedezéssel automatikusan szélesebb backendre frissül.
-- Tiszta szoftveres vektoros ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` esetén 64 bájtra igazított 4×1 KiB skaláris T-táblázat ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` esetén 4 / 8 utas sávos darabolás, `> 2048 B` esetén 32 dupla sáv-csoportonként 4 csoport 64B állapot-szelet helyben forgatva halad 16 utas állapot, elkerülve a regiszter-áttövést; `>= 64 B` áramló kimenet 4 blokkos párhuzamos 3 körös SIMD CTR-t használ; a [fearless_simd](https://docs.rs/fearless_simd) alapon platform-függő kondicionális fordításmentes elosztás, széles bájtos táblázatos háttér (NEON `TBL4`, AVX-512, WASM) teljes táblás S-boksz-t használ, AVX2 / SSE4.2 `GF((2^4)^2)` összetett testtorony-táblázatos nézegzést, hardveres bájtforgatás hiányában automatikus visszaesés skaláris T-táblázatra, az eredmények bitazonosak.
+- Tisztán szoftveres vektoros ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` esetén 64 bájtra igazított 4×1 KiB-os skalár T-táblát használ ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` esetén 4 vagy 8 útvonalas sávos bontást alkalmaz; `> 2048 B` esetén 32 csoportos dupla sávokban 4 db 64B-os állapotvágást helyben forgatva halad előre 16 útvonalas állapottal a regiszter-túlcsörgés kiküszöbölésére; `>= 64 B` folyamatos kimenetnél 4 blokkon párhuzamos 3 fordulatú SIMD CTR-t használ; a [fearless_simd](https://docs.rs/fearless_simd) révén nulla platform-függő feltételes fordítást igénylő szétválasztás, a szélesbájtos táblakereső háttér (NEON `TBL4`, AVX-512, WASM) teljes S-box-t alkalmaz, az AVX2 / SSE4.2 pedig `GF((2^4)^2)` összetett test tornyos táblakeresést, hardveres bájtszintű keverés hiányában automatikusan visszatér a skalár T-táblához, az eredmények bitenként azonosak.
 
 ### Hash-tábla állapot és mag-szakasztás
 
 Az `IHasher` az áramló állapotot egyetlen 8 bájt `u64`-re tömöríti: a rögzített hosszúságú egész és `0..=64 B` szegmensbe írás 64×64→128 bites hajtogatott szorzásos gyors útvonalon halad; a `> 64 B` szegmensbe írás fő AES 64 bites útvonalra esik vissza (128 bites kimenetnél a `finish_u128` az állapotról újabb hajtogatott szorzással generálja az alsó 64 bitet).
 
-`std` engedélyezésekor az `IBuildHasher::default()` a szállokális `RandomState`-ból inicializált mag-slottól zárolásmentes aranyarányos lépéssel és hajtogatással vezet le tábla-egyenlő, egyedi magot, miközben fenntartja az 8 bájt állapotméretet, így a kulcsok/táblák közötti hash-támadások ellen is ellenáll (összehasonlító tesztek: [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+A `std` engedélyezésekor az `IBuildHasher::default()` a szálonkénti `RandomState` által inicializált magmaghelyekről zárolásmentes aranymetszés-szerű lépést hajt végre, majd összecsukással táblánkénti független magot vezet le; 8 bájtos állapotméret megtartása mellett ellenálló a kulcsok és táblák közötti hash-áradással szemben (adverszáris teszt: [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

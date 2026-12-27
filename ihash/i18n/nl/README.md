@@ -11,13 +11,13 @@ Generieke niet-cryptografische hashes kennen vaak twee soorten technische afwegi
 
 `ihash` biedt 32/64/128/256-bits prefixconsistente digests, een streaming sleutelstroom van willekeurige lengte en een 8-byte hash-tabelstatus.
 
-De uitvoer is bit voor bit gelijk tussen `x86_64`, `x86`, `aarch64`, de ingebouwde scalaire T-table-fallback ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) en de pure-CPU-softwarevector ([fearless_simd](https://docs.rs/fearless_simd)); ondersteunt `#![no_std]` en C ABI-export.
+De output is bit-voor-bit identiek tussen `x86_64`, `x86`, `aarch64`, de ingebouwde scalaire T-table-fallback ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) en pure CPU-softwarevectoren ([fearless_simd](https://docs.rs/fearless_simd)), en ondersteunt `#![no_std]` en C ABI-export.
 
 ${ ./bench/overview.md }
 
 ## Gebruik
 
-Volledig voorbeelddocument zie [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), uitvoerbevel:
+De volledige voorbeeldcode staat in [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs). Het uitvoeringscommando:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Waarom moet dit worden ingeschakeld?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; implementeert `std::io::Read` wanneer `std` is ingeschakeld
 - `IHasher`: `new()`, `finish_u128()`, implementeert `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (onder `std` een onafhankelijke willekeurige seed per thread; onder `no_std` fallback-seed `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (beschikbaar wanneer `std` is ingeschakeld; ondersteunt `new()` en `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (worden bij ingeschakelde `std` geleverd op basis van `hashbrown` en ondersteunen `new()` en `with_capacity(cap)`)
 
 ### Module met expliciete seed
 
@@ -127,7 +127,7 @@ Roep bij een vaste `u64`-seed de overeenkomende functies onder `ihash::seed` aan
 ### Pure-software-fallback en C-interface
 
 - `ihash::cpu` (vereist feature `cpu`): spiegelt alle functies van de rootmodule, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (vereist `std`; deelt `HashMapExt` / `HashSetExt` van de rootmodule) en de submodule `cpu::seed`, en biedt voor vrije functies, `Stream`, `IHasher`, `IBuildHasher` en constructie van verzamelingen met seed de ingangen `*_with_level`, `with_level` en `from_root_with_level` waarmee een `fearless_simd::Level` kan worden opgegeven.
-- `ihash::c` (vereist feature `c`): exporteert C ABI-symbolen die overeenkomen met de header [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` en de bijbehorende `*_seed`-ingangen); bouw een statische bibliotheek met `cargo rustc -p ihash --release --features c --crate-type staticlib`.
+- `ihash::c` (vereist feature `c`): exporteert C ABI-symbolen die overeenkomen met de header [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` en de bijbehorende `*_seed`-entrypoints). Een statische bibliotheek kan worden gebouwd met `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Feature-flags
 
@@ -247,12 +247,12 @@ De hoge 256-bits helft `hi` wordt naar behoefte ingeschakeld via de compile-time
 
 - Duale-semantiek-AES-fusie: tijdens de compilatie wordt via `AesMode` onderscheid gemaakt tussen `PreXor` (native `aese + aesmc`-macro-fusie op `aarch64` en scalaire T-table) en `PostXor` (native `aesenc` / `aesenclast` op `x86` / `x86_64`) wat betreft de XOR-fusieorde, zodat de hot loop geen extra XOR-instructies introduceert.
 - Statische inlining en runtime-dispatch: onder `std` wordt naar behoefte gedispatcht naar `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` of de scalaire T-table; wanneer bij het compileren van `x86` / `x86_64` `+aes,+sse2` is ingeschakeld, wordt `0..=128 B` rechtstreeks geïnlined en wordt voor `> 128 B` nog steeds automatisch op basis van runtime-detectie naar een bredere backend geüpgraded.
-- Puur-softwarepad ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` gebruikt een 64-byte uitgelijnde 4×1 KiB scalaire T-tabel ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` gebruikt 4- of 8-weg strookblokkering; `> 2048 B` werkt per batch van 32 dubbele stroken op 4 toestandslices van 64B ter plaatse roterend 16 toestandslanes voort om register-spills te elimineren; `>= 64 B` streaming-uitvoer gebruikt 4 blokken parallelle 3-ronde SIMD-CTR; gebaseerd op [fearless_simd](https://docs.rs/fearless_simd) met platformonafhankelijke dispatch zonder voorwaardelijke compilatie; backends met wide-byte opzoektabellen (NEON `TBL4`, AVX-512, WASM) gebruiken een volledige-tabel S-box, AVX2 / SSE4.2 gebruiken een torenopzoektabel in het samengestelde veld `GF((2^4)^2)`, en zonder hardwarematige byte-shuffle wordt automatisch teruggevallen op de scalaire T-tabel, met bit-voor-bit identieke resultaten.
+- Pure softwarevectoren ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): voor `<= 128 B` wordt een 64-byte-uitgelijnde 4×1 KiB scalaire T-table gebruikt ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); voor `129..=2048 B` worden blokken verdeeld in 4/8-way stripes; voor `> 2048 B` worden per batch van 32 groepen dubbele stripes gebruikt om 4 groepen van 64B-status-slices ter plaatse te roteren en 16-way statussen te doorlopen, waardoor register overflow wordt voorkomen; voor gestreamde output van `>= 64 B` worden 4 blokken parallel in 3 SIMD CTR-rondes verwerkt. Op basis van [fearless_simd](https://docs.rs/fearless_simd) is er geen platformafhankelijke conditionele compilatie: back-ends voor brede-byte-tabelopslag (NEON `TBL4`, AVX-512, WASM) gebruiken volledige tabel-S-boxen, terwijl AVX2/SSE4.2 een torenachtige tabelopslag in het samengestelde veld `GF((2^4)^2)` gebruiken. Zonder hardware voor byte-shuffling wordt automatisch teruggevallen op de scalaire T-table, met bit-voor-bit identieke resultaten.
 
 ### Hashtabelstatus en seed-isolatie
 
 `IHasher` comprimeert de streamingstatus tot één 8-byte `u64`: het schrijven van integers met vaste lengte en slices van `0..=64 B` volgt het snelle pad met 64×64->128-bits vouwvermenigvuldiging; het schrijven van slices van `> 64 B` valt terug op het hoofd-AES-pad van 64 bits (bij 128-bits uitvoer voert `finish_u128` nog één vouwvermenigvuldiging op de status uit om de hoge 64 bits te genereren).
 
-Met `std` ingeschakeld voert `IBuildHasher::default()` vanuit een seedslot dat is geïnitialiseerd uit een thread-lokale `RandomState` een lock-vrije gulden-snede-stap uit en leidt via vouwing een onafhankelijke seed per tabel af; dit behoudt een statusgrootte van 8 bytes en biedt tegelijk weerstand tegen hash-flooding over sleutels/tabellen heen (vergelijkende tests in [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Wanneer `std` is ingeschakeld, voert `IBuildHasher::default()` een lock-free stap met het gulden snijpunt uit vanuit de seed-sloten die zijn geïnitialiseerd met de thread-lokale `RandomState`, en vouwt deze om voor elke tabel een onafhankelijke seed af te leiden. Dit beschermt tegen hash-flooding over sleutels en tabellen heen, terwijl de statusgrootte beperkt blijft tot 8 bytes (zie [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) voor een vergelijkende test).
 
 ${ ./bench/detail.md }

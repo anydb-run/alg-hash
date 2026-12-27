@@ -11,7 +11,7 @@
 
 `ihash` надає 32 / 64 / 128 / 256-бітні дайджести з однаковим префіксом, потоковий ключовий потік довільної довжини та стан хеш-таблиці у 8 байтів.
 
-Вихід є порозрядно однаковим між `x86_64`, `x86`, `aarch64`, вбудованим скалярним резервом T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) і чисто програмними CPU-векторами ([fearless_simd](https://docs.rs/fearless_simd)); підтримується `#![no_std]` та експорт C ABI.
+Результат посимвольно збігається на `x86_64`, `x86`, `aarch64`, вбудованому скалярному T-table резервному варіанті ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) та суто програмних векторах CPU ([fearless_simd](https://docs.rs/fearless_simd)); підтримується `#![no_std]` і експорт через C ABI.
 
 ${ ./bench/overview.md }
 
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; при увімкненому `std` реалізує `std::io::Read`
 - `IHasher`: `new()`, `finish_u128()`, реалізує `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (під `std` — незалежне випадкове початкове значення для кожного потоку, під `no_std` — резервне початкове значення `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (доступні при ввімкненому `std`, підтримують `new()` і `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (за наявності `std` надаються на основі `hashbrown`, підтримують `new()` та `with_capacity(cap)`)
 
 ### Модуль явного насіння
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### Чисто програмний запасний варіант і C-інтерфейс
 
 - `ihash::cpu` (потрібна функція `cpu`): дзеркалить усі функції кореневого модуля, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (потрібен `std`, спільно використовує кореневі `HashMapExt` / `HashSetExt`) і підмодуль `cpu::seed`, а також надає для вільних функцій, `Stream`, `IHasher`, `IBuildHasher` та конструкторів колекцій із початковим значенням точки входу `*_with_level`, `with_level` і `from_root_with_level` із заданим `fearless_simd::Level`.
-- `ihash::c` (потрібна функція `c`): експортує символи C ABI, узгоджені із заголовком [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` і відповідні точки входу `*_seed`); можна виконати `cargo rustc -p ihash --release --features c --crate-type staticlib` для збирання статичної бібліотеки.
+- `ihash::c` (потребує ознаки `c`): експортує символи C ABI, узгоджені з заголовковим файлом [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` та відповідні вхідні точки `*_seed`); для побудови статичної бібліотеки виконайте `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Прапорці функцій
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - Двосемантичне злиття AES: під час компіляції через `AesMode` розрізняється порядок злиття XOR для `PreXor` (`aarch64`: нативне макрозлиття `aese + aesmc` і скалярний T-table) та `PostXor` (`x86` / `x86_64`: нативні `aesenc` / `aesenclast`); гарячий цикл не вносить додаткових XOR-інструкцій.
 - Статичне вбудовування й диспетчеризація під час виконання: під `std` за потреби диспетчеризується до `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` або скалярного T-table; коли в `x86` / `x86_64` під час компіляції ввімкнено `+aes,+sse2`, `0..=128 B` вбудовується безпосередньо, а `> 128 B` усе ще автоматично підвищується до ширшого бекенду за виявленням під час виконання.
-- Чисто програмний векторний шлях ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` — 64-байтне вирівнювання, 4×1 КіБ скалярна T-таблиця ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` — 4 / 8-шляхове смугове блокування; `> 2048 B` — по партіях по 32 пари подвійних смуг для 4 зрізів стану по 64 Б виконується локальна ротація для просування 16 шляхів стану з метою усунення переповнення реєстрів; `>= 64 B` — потоковий вивід: 4 блоки паралельно, 3 раунди SIMD CTR; на базі [fearless_simd](https://docs.rs/fearless_simd) — розподіл без умовної компіляції за платформою, широкобайтні T-табличні бекенди (NEON `TBL4`, AVX-512, WASM) використовують повну S-скриньку, AVX2 / SSE4.2 — вежева T-таблиця у складеному полі `GF((2^4)^2)`, при відсутності апаратного перемішування байтів автоматичний відкат до скалярної T-таблиці, результат ідентичний побітово.
+- Суто програмні вектори ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): для `<= 128 B` використовується вирівняне за 64 B скалярне T-table 4×1 KiB ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); для `129..=2048 B` — блокове розбиття на 4 або 8 смуг; для `> 2048 B` кожні 32 групи подвійних смуг на місці по черзі обертують 16 станів, розбитих на 4 блоки по 64 B, щоб уникнути переповнення регістрів; для `>= 64 B` потокове виведення виконується через 3 раунди паралельного SIMD CTR у 4 блоках; розподіл на основі [fearless_simd](https://docs.rs/fearless_simd) без умовної компіляції за платформою: бекенди пошуку в таблицях для широких байтів (NEON `TBL4`, AVX-512, WASM) використовують повні S-box, а AVX2 / SSE4.2 — пірамідальний пошук у складеному полі `GF((2^4)^2)`; за відсутності апаратного перемішування байтів автоматично відбувається перехід на скалярні T-table, результати посимвольно збігаються.
 
 ### Стан хеш-таблиці та ізоляція початкових значень
 
 `IHasher` стискає потоковий стан до одного 8-байтового `u64`: запис цілих чисел фіксованої довжини й зрізів `0..=64 B` іде швидким шляхом 64×64->128-бітного згорткового множення, а запис зрізів `> 64 B` відкатується до основного 64-бітного шляху AES (для 128-бітного виходу `finish_u128` виконує над станом ще одне згорткове множення, щоб згенерувати старші 64 біти).
 
-Коли ввімкнено `std`, `IBuildHasher::default()` із слота початкового значення, ініціалізованого потоково-локальним `RandomState`, виконує неблокуючий крок за золотим перерізом і згортковим перетворенням виводить незалежне початкове значення для кожної таблиці, зберігаючи 8-байтовий розмір стану й водночас протидіючи хеш-флуду між ключами/таблицями (порівняльні тести див. у [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+За наявності `std` метод `IBuildHasher::default()` виконує безблоковий крок за золотим перерізанням із насіння у потоко-локальному слоті `RandomState` і згортає його, виводячи незалежне насіння для кожної таблиці; обсяг стану лишається на рівні 8 B, водночас протистоячи хеш-затопленню між ключами та таблицями (порівняльний тест див. [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

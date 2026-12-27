@@ -30,6 +30,18 @@ key ၁သန်း，query ၁၀ဝ ကြိမ်，Apple M2 Max，release b
 
 <!-- BENCH:END -->
 
+### ပလက်ဖောင်းစုံ ဗက်တာအရှိန်မြှင့်မှု နှိုင်းယှဉ်ချက်
+
+`cargo +nightly bench -p xor_filter --bench simd` ဖြင့် Apple M2 Max တွင် တိုက်ရိုက်စမ်းသပ်ထားသည် (ခလုတ် 262144 ခု၊ 100,000 ကြိမ် ရှာဖွေမှု၊ ဗက်တာနှင့် စကေလာ လမ်းကြောင်းအားလုံး၏ ရလဒ်များ လုံးဝတူညီသည်) —
+
+- `FastLocalBloom` တွေ့ရှိမှု: စကေလာ 197.35 M query/s၊ ဗက်တာ 368.69 M query/s၊ အစုလိုက် 405.07 M query/s
+- `FastLocalBloom` မတွေ့ရှိမှု: စကေလာ 72.76 M query/s၊ ဗက်တာ 379.43 M query/s၊ အစုလိုက် 429.46 M query/s
+- `Ribbon` 7 ဘစ် တွေ့ရှိမှု: စကေလာ 22.09 M query/s၊ ဗက်တာ 93.79 M query/s၊ အစုလိုက် 110.89 M query/s
+- `Ribbon` 7 ဘစ် မတွေ့ရှိမှု: စကေလာ 22.57 M query/s၊ ဗက်တာ 93.92 M query/s၊ အစုလိုက် 112.53 M query/s
+- `Ribbon` 8 ဘစ် တွေ့ရှိမှု: စကေလာ 26.56 M query/s၊ ဗက်တာ 175.78 M query/s၊ အစုလိုက် 247.82 M query/s
+- `Ribbon` 8 ဘစ် မတွေ့ရှိမှု: စကေလာ 26.70 M query/s၊ ဗက်တာ 175.50 M query/s၊ အစုလိုက် 253.93 M query/s
+- `Bf8` အစုလိုက်ရှာဖွေမှု: တွေ့ရှိမှု 1046.87 M query/s၊ မတွေ့ရှိမှု 982.24 M query/s
+
 "pre-hash" ဆိုသည်မှာ input သည် အခြားနေရာတွင် `ihash::hash64` ဖြင့် hash ပြီးသော `u64` ဖြစ်ပြီး，filter သည် seed ဖြင့် bit rotation တစ်ကြိမ်သာ လုပ်ကာ，full hash မတွက်တော့။`xorf` နှင့် `xorfilter-rs` နှိုင်းယှဉ်သည့်အခါ ဒီရက်ကို ကြည့်ပါ。သုံးခုလုံးသည် filter တစ်ခုတည်းကိုသာ test လုပ်သည်။"ihash key" သည် key တစ်ခုလျှင် hash cost ပါဝင်ပြီး，original key byte များမှ filter အတွင်းသို့ ဝင်ရောက်သော end-to-end ကြာချိန်ကို ကိုယ်စားပြုသည်။
 
 query path တွင် key တစ်ခုလျှင် fingerprint read ၃ကြိမ်，XOR ၃ကြိမ်，compare တစ်ကြိမ် အတိအကျ ရှိပြီး，branch မရှိပါ။4-way batch query သည် read ၁၂ကြိမ်ကို interleave ပြုလုပ်ပြီး，L1 cache ထဲတွင် ရှိသော partition အရွယ်စားများအတွက် sequential query ထက် ၁၀% ခန့် ပိုမြန်သည်။
@@ -91,6 +103,7 @@ write နှင့် query လုပ်ချိန်တွင် key တစ�
 - `Bf8::from_sorted_hashes(&hashes)`：strictly increasing ဖြစ်ရမည်။sort နှင့် copy ကို မြှောက်လွှတ်နိုင်ပြီး၊SST build phase တွင် hash များသည် အကြမ်းဖွဲ့ပြီးရှိသော အခြေအနေအတွက် သုံးသည်။
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`：caller ရှိသော descriptor နှင့် fingerprint များ မှ owned filter ကို ပြန်လည်တည်ဆောက်သည်။caller သည် outer crc32 နှင့် length ကို ပထမဆုံး verify လုပ်ရမည်။
 - `Scratch::with_capacity(key_n)` သည် reuse လုပ်နိုင်သော scratch space ကို reserve လုပ်သည်။`from_keys_with`，`try_from_hashes_with`،`from_sorted_hashes_with` တို့သည် scratch space တစ်ခုတည်းကို reuse လုပ်ပြီး，partition တစ်ခုချင်းစီအတွက် peeling array ကို ပြန်လည် allocate လုပ်ခြင်း မှ လွတ်မြောက်သည်။scratch သည် serialize မလုပ်ပါ။build array သာပါက key တစ်ခုလျှင် ၂၆ B ခန့်،hash buffer ပါဝင်ပါက ၃၄ B ခန့်။
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (သို့မဟုတ် `with_key_count_and_bits`): စီးဆင်းမှုပုံစံ တစ်ကြိမ်တည်းဖြင့် တည်ဆောက်ရန်အတွက် 64 ဘိုက်နှင့် တန်းညီထားသော block ပုံစံ Bloom filter တည်ဆောက်သူဖြစ်သည်။ `push_hash` ကို ခေါ်ဆိုသောအခါ ဟက်ရှ်အားလုံးကို cache မလုပ်ဘဲ တိုက်ရိုက် bit သတ်မှတ်သည်။ `finish()` သည် input ပြားသောအခါ `None` ကို ပြန်ပေးပြီး၊ `byte_len_for_keys` ဖြင့် သတ်မှတ်ရန်လိုအပ်သော ဘိုက်အရေအတွက်ကို ကြိုတင်ခန့်မှန်းနိုင်သည်။
 
 ### Query
 
@@ -147,4 +160,4 @@ Binary Fuse build သည် extreme input များတွင် မအော�
 
 Fingerprint content ပျက်စီးမှုသည် layout verification ဖြင့် မတွေ့ရှိနိုင်ပါ။read ကား သည် outer crc32 ကို ပထမဆုံး verify လုပ်ပြီး،`Ref::from_parts` ကို ခေါ်ဝေါ်ရမည်။verification ကို skip လုပ်ပါက،ရှိနေသော keys များကို မရှိဟု misjudge ဖြစ်နိုင်သည်။layout မတူညီပါက `Error::InvalidLayout` သို့မဟုတ် `Error::LengthMismatch` ကို ပြန်လည်ပေးသည်။
 
-Implementation သည် [libm](https://crates.io/crates/libm)،[thiserror](https://crates.io/crates/thiserror) နှင့် [ihash](https://crates.io/crates/ihash) များပေါ် ကိုယ့်ကိုင်းသုံးပြီး，`no_std` တွင် အားလုံး သုံးနိုင်သည်။
+အကောင်အထည်ဖော်မှုသည် [fearless_simd](https://crates.io/crates/fearless_simd)၊ [libm](https://crates.io/crates/libm)၊ [thiserror](https://crates.io/crates/thiserror) နှင့် [ihash](https://crates.io/crates/ihash) တို့အပေါ် မှီခိုသည်။ ၎င်းတို့အားလုံးကို `no_std` တွင် အသုံးပြုနိုင်သည်။ `std` ဂုဏ်သတ္တိကို ဖွင့်ထားသောအခါ `FastLocalBloom`၊ `FastBloom` နှင့် `Ribbon` တို့သည် `fearless_simd` မှတစ်ဆင့် ပလက်ဖောင်းစုံ ဗက်တာအရှိန်မြှင့်မှုကို အလိုအလျောက် ဖွင့်တင်ပြီး၊ မဖွင့်ထားသောအခါ စကေလာအကောင်အထည်ဖော်မှုသို့ ပြန်လည်ဆုတ်ယူသည်။

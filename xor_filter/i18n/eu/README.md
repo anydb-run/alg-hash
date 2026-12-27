@@ -30,6 +30,18 @@ Ez dago `std`-en menpean, `alloc`-a bakarrik erabiltzen du. Iragazkia ez da bere
 
 <!-- BENCH:END -->
 
+### Plataforma anitzeko bektore-azelerazioaren konparazioa
+
+`cargo +nightly bench -p xor_filter --bench simd` erabiliz Apple M2 Max-en neurtu zen (262144 giltza, 100.000 bilaketa; bektore- eta eskalar-bide guztien emaitzak guztiz berdinak):
+
+- `FastLocalBloom` ukitua: eskalarra 197.35 M query/s, bektorekoa 368.69 M query/s, parteka 405.07 M query/s
+- `FastLocalBloom` ukatua: eskalarra 72.76 M query/s, bektorekoa 379.43 M query/s, parteka 429.46 M query/s
+- `Ribbon` 7 bit-ko ukitua: eskalarra 22.09 M query/s, bektorekoa 93.79 M query/s, parteka 110.89 M query/s
+- `Ribbon` 7 bit-ko ukatua: eskalarra 22.57 M query/s, bektorekoa 93.92 M query/s, parteka 112.53 M query/s
+- `Ribbon` 8 bit-ko ukitua: eskalarra 26.56 M query/s, bektorekoa 175.78 M query/s, parteka 247.82 M query/s
+- `Ribbon` 8 bit-ko ukatua: eskalarra 26.70 M query/s, bektorekoa 175.50 M query/s, parteka 253.93 M query/s
+- `Bf8` partekako detekzioa: ukitua 1046.87 M query/s, ukatua 982.24 M query/s
+
 «Aurre-hashea» esan nahi du sarrerak jada `ihash::hash64`-ren `u64` dela, iragazkiak soilik seed-aren araberako biraketa bitar bat egiten du, eta ez du hash osoa berriz kalkulatzen. `xorf` eta `xorfilter-rs`-ekin konparatzeko, begiratu zuzenean honi lerro honi: hirurek iragazki bera soilik probatzen dute. «ihash key»ek gako bakoitzaren hash-kostua biltzen du, eta byte gako originalak iragazkira sartzetik hasi eta amaierarainoko denbora adierazten du.
 
 Kontsulta-bideak, gako bakoitzeko, 3 azpimugimendu-irakurketa, 3 XOR eta bat konparazio finko ditu, adarkirizerik gabe. 4 bideko kontsulta-bloke batek 12 irakurketa elkarartekatu ditu, eta eskualde txikiak L1-n daudenean, kontsulta idazkizko baino %10 inguru azkarragoa da.
@@ -91,6 +103,7 @@ Gako berbera idatziz eta irakurtzeko erabiltzen den hazte-funtzio bera erabili b
 - `Bf8::from_sorted_hashes(&hashes)`: Haztea zorrotz hazten du exijitzen du, antolaketa eta kopia ekidinez, SST eraikuntza fasean jada antolatuta dauden hash-ak direnean aproposa.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: Deskargatzailearen jabetzako deskribatzaile eta azpimugimenduetatik owned iragazkia berreraikitzen du. Deskargatzaileak kanpo crc32 eta luzera baina lehen egiaztatu behar ditu.
 - `Scratch::with_capacity(key_n)` erabilgarri berrerabilgarri bat gordetzeko probak egiten ditu. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` erabilgarri bera berrerabiltzen dute, eta eskualde bakoitzeko peeling-masa berriz esleitzea ekiditen dute. Erabilgarria ez da sekretutzen, eraikuntza-masa garbiak 26 B/key ingurukoa da, eta hash buffer-arekin 34 B/key ingurukoa.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (edo `with_key_count_and_bits`): fluxu bidezko pasaldi bakarreko eraikuntzarako 64 bайтеzko lerrokatutako bloke-formako Bloom iragazkiaren eraikitzailea; `push_hash` deitzeak zuzenean bitak aktibatzen ditu eta ez du hash-array osoa cachetan gordetzen; `finish()`-ek `None` itzultzen du sarrerarik ez dagoenean, eta `byte_len_for_keys` erabil daiteke esleituko den byte kopurua aldez aurretik kalkulatzeko.
 
 ### Kontsulta
 
@@ -147,4 +160,4 @@ Binary Fuse eraikuntza sarrera muturretan huts egin dezake, `Error::BuildFailed`
 
 Azpimugimenduen edukiak kalteak egituraketa-egiaztapenean identifikatu ezin dira. Irakurketa-alderdiak kanpo crc32 egiaztatu behar du lehenik, eta gero `Ref::from_parts` deitu; egiaztapena gainditzeak dauden gakoak ezegotzera bideratu ditzake. Egituraketa ez badator bat, `Error::InvalidLayout` edo `Error::LengthMismatch` itzultzen da.
 
-Implementazioak [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) eta [ihash](https://crates.io/crates/ihash)-en menpean dago, guztiak `no_std`-erabilgarriak direnak.
+Implementazioak [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) eta [ihash](https://crates.io/crates/ihash) ditu mendekotasun; guztiak `no_std`-en erabil daitezke. `std` ezaugarria aktibatuta dagoenean, `FastLocalBloom`, `FastBloom` eta `Ribbon`-ek bektore-azelerazio plataforma anitzekoak automatikoki aktibatzen dituzte `fearless_simd` bidez; aktibatuta ez badago, eskalar-errealizazioetara itzultzen dira.

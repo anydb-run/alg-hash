@@ -11,13 +11,13 @@ Les hachages non cryptographiques génériques sont souvent confrontés à deux 
 
 `ihash` fournit des condensés à préfixe cohérent de 32 / 64 / 128 / 256 bits, un flux de clé en continu de longueur arbitraire et un état de table de hachage de 8 octets.
 
-La sortie est équivalente bit à bit entre `x86_64`, `x86`, `aarch64`, le repli scalaire en table T intégré ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) et le vecteur CPU logiciel pur ([fearless_simd](https://docs.rs/fearless_simd)) ; prise en charge de `#![no_std]` et export C ABI.
+Les sorties sont strictement identiques bit à bit entre `x86_64`, `x86`, `aarch64`, le repli sur table T scalaire intégrée ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) et les vecteurs logiciels purs pour CPU ([fearless_simd](https://docs.rs/fearless_simd)) ; `#![no_std]` et l'exportation ABI C sont pris en charge.
 
 ${ ./bench/overview.md }
 
 ## Utilisation
 
-Code d'exemple complet dans [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), commande d'exécution :
+Le code d'exemple complet est disponible dans [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) ; commande d'exécution :
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Pourquoi est-il nécessaire de l'activer ?
 - `Stream` : `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)` ; implémente `std::io::Read` lorsque `std` est activé
 - `IHasher` : `new()`, `finish_u128()`, implémente `core::hash::Hasher`
 - `IBuildHasher` : `new()`, `default()` (graine aléatoire indépendante par thread sous `std`, graine de repli `0` sous `no_std`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (fournis quand `std` est activé, prennent en charge `new()` et `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (fournis sur la base de `hashbrown` lorsque `std` est activé, prenant en charge `new()` et `with_capacity(cap)`)
 
 ### Modules à graine explicite
 
@@ -127,7 +127,7 @@ En transmettant une graine `u64` fixe, appeler la fonction correspondante sous `
 ### Repli purement logiciel et interface C
 
 - `ihash::cpu` (fonctionnalité `cpu` requise) : miroite l'ensemble des fonctions du module racine, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (fonctionnalité `std` requise, partageant `HashMapExt` / `HashSetExt` du module racine) et le sous-module `cpu::seed`, et fournit des entrées `*_with_level`, `with_level` et `from_root_with_level` permettant de spécifier un `fearless_simd::Level` pour les fonctions libres, `Stream`, `IHasher`, `IBuildHasher` et la construction de collections avec graine.
-- `ihash::c` (fonctionnalité `c` requise) : exporte les symboles C ABI conformes à l'en-tête [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` et leurs entrées `*_seed` correspondantes) ; il est possible de construire une bibliothèque statique via `cargo rustc -p ihash --release --features c --crate-type staticlib`.
+- `ihash::c` (nécessite le trait `c`) : exporte les symboles ABI C conformes à l'en-tête [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` et les points d'entrée correspondants `*_seed`) ; il est possible d'exécuter `cargo rustc -p ihash --release --features c --crate-type staticlib` pour construire une bibliothèque statique.
 
 ## Interrupteurs de fonctionnalités
 
@@ -247,12 +247,12 @@ La moitié haute 256 bits `hi` est activée à la demande par le paramètre gén
 
 - Fusion AES à double sémantique : à la compilation, `AesMode` distingue `PreXor` (macro-fusion `aese + aesmc` native sur `aarch64` et table T scalaire) et `PostXor` (`aesenc` / `aesenclast` native sur `x86` / `x86_64`) ; le chemin critique n'introduit aucune instruction XOR supplémentaire.
 - Inlining statique et dispatch à l'exécution : sous `std`, dispatch à la demande vers `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` ou table T scalaire ; sur `x86` / `x86_64` avec `+aes,+sse2` à la compilation, `0..=128 B` sont inlinés directement, tandis que `> 128 B` restent détectés à l'exécution et basculent automatiquement vers un backend plus large.
-- Vecteurs logiciels purs ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)) : `<= 128 B` utilise des T-tables scalaires 4×1 KiB alignées sur 64 octets ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ; `129..=2048 B` utilise un fractionnement en bandes 4 / 8 voies, `> 2048 B` fait progresser 16 états par rotation in situ de 4 tranches d'état de 64 o sur 32 paires de bandes doubles par lot afin d'éliminer le débordement de registres ; la sortie en flux `>= 64 B` utilise 4 blocs parallèles avec 3 tours de SIMD CTR ; basculement sans compilation conditionnelle de plateforme basé sur [fearless_simd](https://docs.rs/fearless_simd), les backends à large octet (NEON `TBL4`, AVX-512, WASM) exploitent une S-box en table complète, AVX2 / SSE4.2 exploitent une table en tour sur le domaine composé `GF((2^4)^2)`, et en l'absence de réarrangement matériel des octets, repli automatique vers les T-tables scalaires, résultats identiques bit à bit.
+- Vecteurs logiciels purs ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)) : pour `<= 128 B`, utilisation d'une table T scalaire 4 × 1 Ko alignée sur 64 octets ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ; pour `129..=2048 B`, partitionnement en bandes de 4 ou 8 voies ; pour `> 2048 B`, rotation in situ de 16 états par lots de 32 paires de bandes agissant sur 4 tranches d'état de 64 o, afin d'éliminer le débordement des registres ; pour les sorties en flux de `>= 64 B`, 3 passes SIMD CTR en parallèle sur 4 blocs ; le dispatch sans condition de compilation par plateforme repose sur [fearless_simd](https://docs.rs/fearless_simd) : les backends de recherche à octets larges (NEON `TBL4`, AVX-512, WASM) utilisent des S-box sur table complète, AVX2 / SSE4.2 utilisent une recherche hiérarchique sur le corps composé `GF((2^4)^2)`, et en l'absence de permutation d'octets matérielle, le repli automatique sur la table T scalaire est effectué, les résultats restant strictement identiques bit à bit.
 
 ### État de table de hachage et isolation de graine
 
 `IHasher` comprime l'état de flux en un unique `u64` de 8 octets : les entiers de longueur fixe et les écritures de tranches `0..=64 B` passent par le chemin rapide de multiplication pliante 64×64→128 bits ; les écritures de tranches `> 64 B` replient sur le chemin principal AES 64 bits (la sortie 128 bits `finish_u128` effectue une multiplication pliante supplémentaire sur l'état pour générer les 64 bits supérieurs).
 
-Avec `std` activé, `IBuildHasher::default()` exécute une progression par ratio d'or sans verrouillage à partir de l'emplacement de graine initialisé par `RandomState` thread-local, et dérive par pliage une graine indépendante par table, tout en maintenant le volume d'état à 8 octets pour résister aux inondations de hachage interclés / intertables (tests de référence dans [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Lorsque `std` est activé, `IBuildHasher::default()` exécute un pas d'avancement au ratio d'or sans verrou sur les emplacements de graines initialisés par le `RandomState` local au thread, puis combine et dérive une graine indépendante pour chaque table, permettant de résister aux inondations de hachage inter-clés et inter-tables tout en conservant un état de 8 octets (voir [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) pour les tests de référence).
 
 ${ ./bench/detail.md }

@@ -11,13 +11,13 @@ AES айналу функциясына негізделген кросс-пла
 
 `ihash` 32 / 64 / 128 / 256 биттік префикске сәйкес келетін дайджесттерді, кез келген ұзындықтағы ағындық кілт ағынын және 8 байттық хэш-кесте күйін ұсынады。
 
-Шығыс `x86_64`, `x86`, `aarch64`, іске қосылған скалярлық T-кесте резерві ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) мен таза CPU бағдарламалық векторы ([fearless_simd](https://docs.rs/fearless_simd)) арасында биттік бірдей, `#![no_std]` және C ABI экспортын қолдайды.
+`x86_64`, `x86`, `aarch64` архитектураларында, ішкі скаляр T-table қорында ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) және таза CPU бағдарламалық векторларында ([fearless_simd](https://docs.rs/fearless_simd)) бит сайын теңдік қамтамасыз етіледі; `#![no_std]` және C ABI экспорттауы қолдауланады.
 
 ${ ./bench/overview.md }
 
 ## Қолдану
 
-Толық мысал кодын [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs)-тен көруге болады, орындау командасы:
+Толық мысал коды [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) файлында; орындау пәрмені:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`：`Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, `std` қосулы кезде `std::io::Read` интерфейсін іске асырады
 - `IHasher`: `new()`, `finish_u128()`, `core::hash::Hasher` іске асырады
 - `IBuildHasher`: `new()`, `default()` (`std` астында әр тізекке кездейсоқ тәуелсіз сип, `no_std` астында сип `0`-ге қайту)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (`std` қосылған кезде қол жетімді, `new()` және `with_capacity(cap)` қолдау көрсетеді)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (`std` қосылғанда `hashbrown` негізінде ұсынылады, `new()` және `with_capacity(cap)` қолдауланады)
 
 ### Ашық тұқымды модульдер
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### Таза бағдарламалық резерв пен C интерфейсі
 
 - `ihash::cpu` (`cpu` мүмкіндігін қажет етеді): түбірлік модульдің барлық функцияларын, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (`std` қажет, түбірлік модульдің `HashMapExt` / `HashSetExt` ортақ қолданылады) және `cpu::seed` ішкі модулін қайталайды, сондай-ақ еркін функциялар, `Stream`, `IHasher`, `IBuildHasher` және тұқыммен жиынтық құру үшін көрсетілген `fearless_simd::Level`-ге арналған `*_with_level`, `with_level` және `from_root_with_level` кіру нүктелерін ұсынады.
-- `ihash::c` (`c` қасиетін қажет етеді): [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) басты файлымен сәйкес C ABI символдарын экспорттайды (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` және сәйкес `*_seed` кірулері), `cargo rustc -p ihash --release --features c --crate-type staticlib` орындау арқылы статикалық кітапхана құруға болады.
+- `ihash::c` (`c` ерекшелігі қажет): [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) басқатырмасымен сәйкес C ABI белгілерін экспорттайды (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` және сәйкес `*_seed` кіру нүктелері); статикалық кітапхананы құру үшін `cargo rustc -p ihash --release --features c --crate-type staticlib` пәрменін орындаңыз.
 
 ## Feature қосқыштары
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - Қос мағыналы AES біріктіру: компиляция кезінде `AesMode` арқылы `PreXor` (`aarch64` нативті `aese + aesmc` макро-біріктіруі және скалярлық T-кесте) мен `PostXor` (`x86` / `x86_64` нативті `aesenc` / `aesenclast`) XOR-біріктіру тәртібі ажыратылады, ыстық циклге қосымша XOR командасы енгізілмейді.
 - Статикалық инлайндау және орындау кезіндегі бөлу: `std` астында қажетіне қарай `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` немесе скалярлық T-кестеге бөлінеді; `x86` / `x86_64` компиляция кезінде `+aes,+sse2` қосылса, `0..=128 B` тікелей инлайндалады, `> 128 B` әлі де орындау кезіндегі анықтауға сәйкес автоматты түрде кеңірек бэкендке жаңартылады.
-- Таза бағдалық векторлық жол ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` 64 байтқа реттелген 4×1 КиБ скалярлық T-кесте арқылы өтеді ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` 4 / 8 жолды жолақты блоктарға бөлу арқылы өтеді, `> 2048 B` әр партияда 32 топ қос жолақ арқылы 4 топ 64B күй кесіндісін орын алмастыру арқылы 16 жолды күйді жылжытып, регистр асып кетуін жоқ етеді; `>= 64 B` ағындылық шығыс 4 блок параллель 3 раунд SIMD CTR арқылы өтеді; [fearless_simd](https://docs.rs/fearless_simd) негізінде платформаға тәуелді компиляция шарттары нөлдік диспетчерлік, кең байттық кесте іздеу backend-тері (NEON `TBL4`, AVX-512, WASM) толық S-box кестесін қолданады, AVX2 / SSE4.2 `GF((2^4)^2)` құрделі өріс мұнара кесте іздеуін қолданады, аппараттық байт алмастыру жоқ кезде автоматты түрде скалярлық T-кестеге оралады, нәтижелер бит-бит сайын сәйкес.
+- Таза бағдарламалық векторлар ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` үшін 64 байтпен тураланған 4×1 KiB скаляр T-table қолданылады ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` үшін 4/8 жолды жолақтық блоктау; `> 2048 B` үшін әр 32 топтамадағы екі жолақ бойынша 4 топтамадан тұратын 64B күйінің тілімдері жерінде айналып, 16 жолды күйді алға жылжыту арқылы регистр тасып кетуі болдырылмайды; `>= 64 B` ағындық шығару үшін 4 блокты параллель 3 раундтық SIMD CTR қолданылады; [fearless_simd](https://docs.rs/fearless_simd) негізінде платформалық шарттарсыз тарату: кең байтты кесте іздеу аркалары (NEON `TBL4`, AVX-512, WASM) толық кестелі S-box арқылы, AVX2 / SSE4.2 `GF((2^4)^2)` күрделі өрісінің пирамидалық кесте іздеуі арқылы жұмыс істейді; аппараттық байт қайта реттеу болмаса скаляр T-table-ге автоматты ауысады, нәтижелер бит сайын дәлме-дәл сәйкес.
 
 ### Хэш кестесінің күйі және тұқымдарды оқшаулау
 
 `IHasher` ағындық күйді жалғыз 8 байттық `u64`-қа сығады: тұрақты ұзындықтағы бүтін сандар мен `0..=64 B` тізектерін жазу 64×64->128 биттік бүктемелік көбейту жылдам жолымен жүреді, `> 64 B` тізектерін жазу негізгі AES 64 биттік жолға шегінеді (128 биттік шығыс `finish_u128` күйге тағы бір бүктемелік көбейту жасап, жоғарғы 64 битті жасайды).
 
-`std` қосылған кезде `IBuildHasher::default()` тізектік жергілікті `RandomState`-тен бастапқыланған тұқым ұяшығынан құлыпсыз алтын қатынас қадамын орындап, бүктеу арқылы әр кестеге тәуелсіз тұқым шығарады, 8 байттық күй көлемін сақтай отырып, кілтаралық/кестеаралық хэш су тасқынына қарсы тұрады (салыстырмалы тест [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) дегенде).
+`std` қосылғанда, `IBuildHasher::default()` талшыққа тәуелді `RandomState` бастапқылаған тұқым ұяшығынан құлпысыз алтын қатынас қадаммен жүріп, әр кесте дербес тұқымды жинақтап шығарады; 8 байттық күй көлемін сақтай отырып, кілттер мен кестелер арасындағы хэш-тастандыға қарсы тұрады (салыстырмалы сынақ [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) файлында).
 
 ${ ./bench/detail.md }

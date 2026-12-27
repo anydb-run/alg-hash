@@ -30,6 +30,18 @@ Não depende de `std`, apenas de `alloc`. O filtro não é autod descritivo: o d
 
 <!-- BENCH:END -->
 
+### Comparação de aceleração vetorial multiplataforma
+
+Teste real no Apple M2 Max usando `cargo +nightly bench -p xor_filter --bench simd` (262144 chaves, 100 000 consultas; os resultados de todos os caminhos vetoriais e escalares são idênticos):
+
+- `FastLocalBloom` acerto: escalar 197.35 M consultas/s, vetorial 368.69 M consultas/s, em lote 405.07 M consultas/s
+- `FastLocalBloom` falha: escalar 72.76 M consultas/s, vetorial 379.43 M consultas/s, em lote 429.46 M consultas/s
+- `Ribbon` 7 bits acerto: escalar 22.09 M consultas/s, vetorial 93.79 M consultas/s, em lote 110.89 M consultas/s
+- `Ribbon` 7 bits falha: escalar 22.57 M consultas/s, vetorial 93.92 M consultas/s, em lote 112.53 M consultas/s
+- `Ribbon` 8 bits acerto: escalar 26.56 M consultas/s, vetorial 175.78 M consultas/s, em lote 247.82 M consultas/s
+- `Ribbon` 8 bits falha: escalar 26.70 M consultas/s, vetorial 175.50 M consultas/s, em lote 253.93 M consultas/s
+- `Bf8` sondagem em lote: acerto 1046.87 M consultas/s, falha 982.24 M consultas/s
+
 "Pré-hash" indica que a entrada já é o `u64` do `ihash::hash64`; o filtro faz apenas uma rotação de bits por seed, sem recalcular a hash completa. Ao comparar com `xorf` e `xorfilter-rs`, use esta linha — os três medem apenas o filtro em si. "Chave ihash" inclui o custo de hash de cada chave, representando o tempo de ponta a ponta desde os bytes da chave bruta até o filtro.
 
 O caminho de consulta faz por chave exatamente 3 leituras de impressão digital, 3 XORs e 1 comparação, sem branches. A consulta em lote de 4 vias intercala as 12 leituras; partições pequenas que cabem em L1 são ~10% mais rápidas que a consulta sequencial.
@@ -91,6 +103,7 @@ A mesma chave deve usar a mesma função de hash na escrita e na consulta. A int
 - `Bf8::from_sorted_hashes(&hashes)`: requer ordem estritamente crescente, elimina ordenação e cópia; adequado para hashes já ordenados na fase de construção SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: reconstrói um filtro owned a partir do descritor e das impressões digitais possuídos pelo chamador. O chamador deve primeiro validar o crc32 externo e o comprimento.
 - `Scratch::with_capacity(key_n)` reserva área de trabalho reutilizável. `from_keys_with`, `try_from_hashes_with` e `from_sorted_hashes_with` reutilizam a mesma área, evitando a realocação repetida do array de peeling por partição. A área não é serializada; o array de construção puro é ~26 B/chave, com buffer de hash ~34 B/chave.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (ou `with_key_count_and_bits`): construtor de filtro de Bloom em blocos alinhados a 64 bytes, voltado para construção em passagem única e em fluxo; `push_hash` define os bits diretamente, sem armazenar em cache o array completo de hashes, e `finish()` retorna `None` quando a entrada está vazia. É possível estimar antecipadamente os bytes a alocar com `byte_len_for_keys`.
 
 ### Consulta
 
@@ -147,4 +160,4 @@ A construção do Binary Fuse pode falhar em entradas extremas, retornando `Erro
 
 Corrupção no conteúdo das impressões digitais não é detectável pela validação de layout. O lado da leitura deve primeiro validar o crc32 externo antes de chamar `Ref::from_parts`; pular a validação pode levar a falsos negativos (chaves existentes julgadas inexistentes). Inconsistência de layout retorna `Error::InvalidLayout` ou `Error::LengthMismatch`.
 
-A implementação depende de [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) e [ihash](https://crates.io/crates/ihash), todos compatíveis com `no_std`.
+A implementação depende de [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) e [ihash](https://crates.io/crates/ihash), todos compatíveis com `no_std`. Quando a feature `std` é ativada, `FastLocalBloom`, `FastBloom` e `Ribbon` habilitam automaticamente a aceleração vetorial multiplataforma por meio do `fearless_simd`; caso contrário, revertem para a implementação escalar.

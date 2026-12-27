@@ -30,6 +30,18 @@ No depèn de `std`, només utilitza `alloc`. El filtre no és autodescriptiu: el
 
 <!-- BENCH:END -->
 
+### Comparativa d'acceleració vectorial multiplataforma
+
+Prova realitzada amb `cargo +nightly bench -p xor_filter --bench simd` en un Apple M2 Max (262144 claus, 100000 consultes; els resultats de totes les vies vectorials i escalars són exactament iguals):
+
+- `FastLocalBloom` encert: escalar 197.35 M query/s, vectorial 368.69 M query/s, per lots 405.07 M query/s
+- `FastLocalBloom` no encert: escalar 72.76 M query/s, vectorial 379.43 M query/s, per lots 429.46 M query/s
+- `Ribbon` 7 bits encert: escalar 22.09 M query/s, vectorial 93.79 M query/s, per lots 110.89 M query/s
+- `Ribbon` 7 bits no encert: escalar 22.57 M query/s, vectorial 93.92 M query/s, per lots 112.53 M query/s
+- `Ribbon` 8 bits encert: escalar 26.56 M query/s, vectorial 175.78 M query/s, per lots 247.82 M query/s
+- `Ribbon` 8 bits no encert: escalar 26.70 M query/s, vectorial 175.50 M query/s, per lots 253.93 M query/s
+- `Bf8` cerca per lots: encert 1046.87 M query/s, no encert 982.24 M query/s
+
 «Pre-hash» indica que l'entrada ja és el `u64` d'`ihash::hash64`; el filtre només fa una rotació de bits segons el seed, sense recalcular el hash complet. En comparació amb `xorf` i `xorfilter-rs`, mireu aquesta fila: les tres només mesuren el filtre en si. «Clau ihash» inclou el cost de hash de cada clau i representa el temps de punta a punta des de la clau original fins al filtre.
 
 El camí de consulta fa 3 lectures d'emprema digital, 3 XOR i 1 comparació per clau, sense branques. La consulta en lot de 4 intercala les 12 lectures; amb partícions petites a L1 és ~10 % més ràpid que les consultes individuals.
@@ -91,6 +103,7 @@ La mateixa clau en escriptura i consulta ha d'utilitzar la mateixa funció hash.
 - `Bf8::from_sorted_hashes(&hashes)`: requereix ordre estrictament creixent; estalvia l'ordenació i la còpia. Adequat per a hashs ja ordenats en la fase de construcció SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: reconstrueix un filtre propietari a partir del descriptor i les empremes digitals proporcionats pel cridant. El cridant ha de verificar prèviament el crc32 extern i la longitud.
 - `Scratch::with_capacity(key_n)` reserva memòria temporal reutilitzable. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` reusen el mateix espai temporal, evitant real·locacions repetides de l'array de peeling per partició. La memòria temporal no es serialitza: els arrays purament de construcció són ~26 B/clau; incloent el búfer de hash, ~34 B/clau.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (o `with_key_count_and_bits`): constructor de filtres de Bloom en blocs alineats a 64 bytes, orientat a una construcció unipass en flux; `push_hash` estableix directament els bits sense emmagatzemar en memòria cau el tauler complet de hashes, `finish()` retorna `None` quan no hi ha cap entrada; es pot utilitzar `byte_len_for_keys` per estimar prèviament el nombre de bytes a reservar.
 
 ### Consulta
 
@@ -147,4 +160,4 @@ La construcció de Binary Fuse pot fallar amb entrades extremes; retorna `Error:
 
 El dany en el contingut de les empremes digitals no es pot detectar amb la validació del disseny. El costat de lectura ha de verificar primer el crc32 extern abans de cridar `Ref::from_parts`; ometre la validació pot fer que una clau existent es consideri no existent. Un disseny incoherent retorna `Error::InvalidLayout` o `Error::LengthMismatch`.
 
-La implementació depèn de [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) i [ihash](https://crates.io/crates/ihash), tots compatibles amb `no_std`.
+La implementació depèn de [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) i [ihash](https://crates.io/crates/ihash), tots compatibles amb `no_std`. Quan s'activa la característica `std`, `FastLocalBloom`, `FastBloom` i `Ribbon` habiliten automàticament l'acceleració vectorial multiplataforma mitjançant `fearless_simd`; si no s'activa, es reverteix a la implementació escalar.

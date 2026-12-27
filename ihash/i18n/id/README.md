@@ -11,13 +11,13 @@ Hash non-kriptografi umum sering menghadapi dua jenis trade-off rekayasa:
 
 `ihash` menyediakan digest konsisten awalan 32 / 64 / 128 / 256 bit, aliran kunci streaming dengan panjang arbitrer, serta status tabel hash 8 byte.
 
-Output identik bit-per-bit di antara `x86_64`, `x86`, `aarch64`, fallback T-table skalar bawaan ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)), dan vektor perangkat lunak CPU murni ([fearless_simd](https://docs.rs/fearless_simd)), mendukung `#![no_std]` dan ekspor C ABI.
+Keluaran setara bit demi bit antara `x86_64`, `x86`, `aarch64`, cadangan T-table skalar bawaan ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) dan vektor perangkat lunak CPU murni ([fearless_simd](https://docs.rs/fearless_simd)), mendukung `#![no_std]` serta ekspor ABI C.
 
 ${ ./bench/overview.md }
 
 ## Penggunaan
 
-Kode contoh lengkap dapat dilihat di [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), perintah eksekusi:
+Kode contoh lengkap tersedia di [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), perintah eksekusi:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Mengapa perlu diaktifkan?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, mengimplementasikan `std::io::Read` saat `std` diaktifkan
 - `IHasher`: `new()`, `finish_u128()`, mengimplementasikan `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (di bawah `std` berupa seed acak independen per-thread, di bawah `no_std` fallback ke seed `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (disediakan saat `std` diaktifkan, mendukung `new()` dan `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (tersedia saat `std` diaktifkan berdasarkan `hashbrown`, mendukung `new()` dan `with_capacity(cap)`)
 
 ### Modul Seed Eksplisit
 
@@ -127,7 +127,7 @@ Saat meneruskan seed `u64` tetap, panggil fungsi terkait di bawah `ihash::seed`:
 ### Fallback Perangkat Lunak Murni dan Antarmuka C
 
 - `ihash::cpu` (memerlukan fitur `cpu`): mencerminkan seluruh fungsi modul root, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (memerlukan `std`, berbagi `HashMapExt` / `HashSetExt` modul root) dan submodul `cpu::seed`, serta menyediakan entri `*_with_level`, `with_level`, dan `from_root_with_level` yang menentukan `fearless_simd::Level` untuk fungsi bebas, `Stream`, `IHasher`, `IBuildHasher`, dan konstruktor koleksi dengan seed.
-- `ihash::c` (memerlukan fitur `c`): mengekspor simbol C ABI yang konsisten dengan header [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` dan entri `*_seed` yang sesuai), dapat menjalankan `cargo rustc -p ihash --release --features c --crate-type staticlib` untuk membangun pustaka statis.
+- `ihash::c` (memerlukan fitur `c`): mengekspor simbol ABI C yang selaras dengan berkas header [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream`, serta entri `*_seed` terkait). Pustaka statis dapat dibangun dengan `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Sakelar Fitur
 
@@ -247,12 +247,12 @@ Paruh atas 256-bit `hi` diaktifkan sesuai kebutuhan oleh const generic waktu kom
 
 - Fusi AES dua semantik: pada waktu kompilasi `AesMode` membedakan `PreXor` (`aarch64` fusi makro native `aese + aesmc` dan T-table skalar) dan `PostXor` (`x86` / `x86_64` native `aesenc` / `aesenclast`) urutan fusi XOR, hot loop tidak memasukkan instruksi XOR tambahan.
 - Inline statis dan dispatch runtime: di bawah `std` didispatch sesuai kebutuhan ke `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON`, atau T-table skalar; saat `x86` / `x86_64` mengaktifkan `+aes,+sse2` pada waktu kompilasi, `0..=128 B` langsung di-inline, `> 128 B` tetap otomatis meningkatkan ke backend lebih lebar berdasarkan deteksi runtime.
-- Vektor perangkat lunak murni ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` menggunakan T-table skalar 4×1 KiB dengan selarasan 64 byte ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` menggunakan pita 4 / 8 jalur; `> 2048 B` memproses 32 set pita ganda per batch terhadap 4 slice status 64B secara in-place dengan rotasi maju 16 jalur status untuk menghilangkan overflow register; `>= 64 B` output streaming menggunakan 4 blok paralel 3 putaran SIMD CTR; berdasarkan [fearless_simd](https://docs.rs/fearless_simd) dengan dispatch kompilasi kondisional nol platform, backend lookup table byte lebar (NEON `TBL4`, AVX-512, WASM) menggunakan S-box tabel penuh, AVX2 / SSE4.2 menggunakan lookup table menara domain komposit `GF((2^4)^2)`, tanpa hardware byte shuffle otomatis fallback ke T-table skalar, hasil konsisten per-bit.
+- Vektor perangkat lunak murni ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` menggunakan T-table skalar 4×1 KiB diselaraskan 64 byte ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` menggunakan pemecahan blok pita 4/8 jalur; `> 2048 B` memajukan 16 jalur status secara rotasi di tempat dengan 32 grup dua pita per 4 kelompok 64B untuk menghilangkan overflow register; `>= 64 B` output streaming menggunakan 4 blok paralel 3 putaran SIMD CTR. Berdasarkan [fearless_simd](https://docs.rs/fearless_simd), distribusi kompilasi kondisional tanpa syarat platform: backend tabel byte lebar (NEON `TBL4`, AVX-512, WASM) menggunakan S-box tabel penuh; AVX2 / SSE4.2 menggunakan tabel bertingkat medan komposit `GF((2^4)^2)`; tanpa instruksi pencampuran byte perangkat keras, secara otomatis beralih ke T-table skalar, hasil tetap setara bit demi bit.
 
 ### Status tabel hash dan isolasi seed
 
 `IHasher` memampatkan status streaming menjadi satu `u64` 8 byte: penulisan integer panjang tetap dan slice `0..=64 B` melalui fast path perkalian terlipat 64×64->128 bit, penulisan slice `> 64 B` fallback ke jalur AES 64-bit utama (output 128-bit `finish_u128` melakukan satu kali lagi perkalian terlipat pada status untuk menghasilkan 64 bit tinggi).
 
-Saat `std` diaktifkan, `IBuildHasher::default()` melakukan stepping rasio emas tanpa lock dari slot seed yang diinisialisasi `RandomState` thread-local dan melipatnya untuk menurunkan seed independen per tabel, sambil mempertahankan ukuran status 8 byte untuk menahan hash flooding lintas kunci/lintas tabel (uji pembanding lihat [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Saat `std` diaktifkan, `IBuildHasher::default()` mengambil slot seed yang diinisialisasi dari `RandomState` lokal thread, melakukan langkah rasio emas tanpa kunci, lalu melipatnya untuk menghasilkan seed independen per tabel, mempertahankan ukuran status 8 byte sekaligus menahan banjir hash lintas kunci/lintas tabel (uji perbandingan lihat [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

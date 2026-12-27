@@ -30,6 +30,18 @@
 
 <!-- BENCH:END -->
 
+### ການປຽບທຽບການເລັ່ງຄວາມໄວແບບເວັກເຕີຂ້າມແພລດຟອມ
+
+ໃຊ້ `cargo +nightly bench -p xor_filter --bench simd` ທົດສອບຈິງເທິງ Apple M2 Max (262144 ກີ, ການສອບຖາມ 100,000 ຄັ້ງ, ຜົນຂອງທຸກເສັ້ນທາງເວັກເຕີແລະສະເກລາຄືກັນທັງໝົດ):
+
+- `FastLocalBloom` ເຈິ: ສະເກລາ 197.35 M query/s, ເວັກເຕີ 368.69 M query/s, ແບບກຸ່ມ 405.07 M query/s
+- `FastLocalBloom` ບໍ່ເຈິ: ສະເກລາ 72.76 M query/s, ເວັກເຕີ 379.43 M query/s, ແບບກຸ່ມ 429.46 M query/s
+- `Ribbon` 7 ບິດເຈິ: ສະເກລາ 22.09 M query/s, ເວັກເຕີ 93.79 M query/s, ແບບກຸ່ມ 110.89 M query/s
+- `Ribbon` 7 ບິດບໍ່ເຈິ: ສະເກລາ 22.57 M query/s, ເວັກເຕີ 93.92 M query/s, ແບບກຸ່ມ 112.53 M query/s
+- `Ribbon` 8 ບິດເຈິ: ສະເກລາ 26.56 M query/s, ເວັກເຕີ 175.78 M query/s, ແບບກຸ່ມ 247.82 M query/s
+- `Ribbon` 8 ບິດບໍ່ເຈິ: ສະເກລາ 26.70 M query/s, ເວັກເຕີ 175.50 M query/s, ແບບກຸ່ມ 253.93 M query/s
+- `Bf8` ການກວດຫາແບບກຸ່ມ: ເຈິ 1046.87 M query/s, ບໍ່ເຈິ 982.24 M query/s
+
 "Pre-hash" ໝາຍເຖິງ input ເປັນ `u64` ຈາກ `ihash::hash64` ແລ້ວ, ກັດຕາເຮັດພຽງ rotation ຕາມ seed ຄັ້ງດຽວ, ບໍ່ຄິດໄລ່ hash ທັງໝົດ. ເມື່ອປຽບທຽບກັບ `xorf`, `xorfilter-rs` ອ່ານແຄມນີ້, ທັງສາມຢ່າງວັດພຽງກັດຕາເທົ່ານັ້ນ. "ihash key" ລວມເອົາຄ່າ hash ຂອງແຕ່ລະ key, ເປັນເວລາ end-to-end ຈາກ key ບໍລິມາດເຂົ້າກັດຕາ.
 
 ເສັດ query ແຕ່ລະ key ມີ 3 ຄັ້ງ fingerprint read, 3 ຄັ້ງ XOR, 1 ຄັ້ງ compare, ບໍ່ມີ branch. 4-way batch query ເຊື່ອມຕໍ່ 12 ຄັ້ງ read ໃຫ້ຖ້ຽວໜີນກັນ, ສຳລັບ partition ນ້ອຍ ໃນ L1 ໄວກວ່າ query ແຕ່ລະຄັ້ງ ປະມານ 10%.
@@ -91,6 +103,7 @@ Key ດຽວກັນ ເວລາຂຽນ ແລະ query ຕ້ອງໃຊ�
 - `Bf8::from_sorted_hashes(&hashes)`: ຕ້ອງການ ascending ສະເໝີ, ຊ່ວງ sorting ແລະ ການ copy, ເໝາະສຳລັບ ກໍລະນີ hash ທີ່ແຕ່ເລີ່ມມີລຳດັບແລ້ວໃນ ຊ້ຂະນະ SST build.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: ສ້າງ ກັດຕາ owned ໃໝ່ ຈາກ descriptor ແລະ fingerprint ທີ່ ຜູ້ເອີ້ນ ມີ. ຜູ້ເອີ້ນ ຕ້ອງ ກວດສອບ outer crc32 ແລະ ຄວາມຍາວ ກ່ອນ.
 - `Scratch::with_capacity(key_n)` ຮັກສາ ເວລາ ສຳລັບ scratch ທີ່ ສາມາດ reuse ໄດ້. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` ຮັບ ເຊື່ອມຕໍ່ ອ້າຍດຽວ ເພື່ອ ຕີກຳນົດ ສຳລັບ ການ allocate peeling array ຕ້ອງເທົ່າປານ. ເວລາ ບໍ່ serialize, ອ້າຍ build ພຽງປະມານ 26 B/key, ລວມ hash buffer ປະມານ 34 B/key.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (ຫຼື `with_key_count_and_bits`): ເຄື່ອງສ້າງ Bloom filter ແບບບລັອກທີ່ຈັດຂະໜາດ 64 ໄບ ເພື່ອການສ້າງແບບໄຫຼຜ່ານພາຍໃນຮອບດຽວ; ການເອີ້ນ `push_hash` ຈະຕັ້ງບິດໂດຍກົງ ແລະບໍ່ເກັບຄາຊ໌ແຖວຮາຊ໌ທັງໝົດ, `finish()` ຈະສົ່ງຄືນ `None` ເມື່ອບໍ່ມີຂໍ້ມູນເຂົ້າ, ແລະສາມາດໃຊ້ `byte_len_for_keys` ເພື່ອປະມານຈຳນວນໄບທີ່ຕ້ອງຈັດສັນລ່ວງໜ້າໄດ້.
 
 ### Query
 
@@ -147,4 +160,4 @@ Binary Fuse build ໃນ ສະຖານະ ລາຍການ ກົງເຂ�
 
 Fingerprint ທີ່ ຊະນິດ ບໍ່ສາມາດ ກວດພົບ ດ້ວຍ layout ກວດສອບ. ເວລາອ່ານ ຕ້ອງ ກວດສອບ outer crc32 ກ່ອນ, ຈາກນັ້ນ ເອີ້ນ `Ref::from_parts`; ທະເລ ກວດສອບ ອາດ ວິນັຊໃຈຜິດ key ທີ່ ມີ ເປັນ ບໍ່ມີ. Layout ບໍ່ກົງກັນ ຜູ້ຮັບ `Error::InvalidLayout` ຫຼື `Error::LengthMismatch`.
 
-ການ ເຊື່ອມຕໍ່ ແມ່ນ [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) ແລະ [ihash](https://crates.io/crates/ihash), ທັງໝົດ ໃຊ້ໄດ້ ໃນ `no_std`.
+ການຈັດການຂຶ້ນກັບ [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) ແລະ [ihash](https://crates.io/crates/ihash), ທັງໝົດສາມາດໃຊ້ໃນ `no_std` ໄດ້. ເມື່ອເປີດໃຊ້ໂຟລເດີ `std`, `FastLocalBloom`, `FastBloom` ແລະ `Ribbon` ຈະເປີດໃຊ້ການເລັ່ງຄວາມໄວແບບເວັກເຕີຂ້າມແພລດຟອມໂດຍອັດຕະໂນມັດຜ່ານ `fearless_simd`; ຖ້າບໍ່ເປີດໃຊ້ ຈະກັບໄປໃຊ້ການຈັດການແບບສະເກລາ.

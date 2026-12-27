@@ -30,6 +30,18 @@ Ne dépend pas de `std`, utilise uniquement `alloc`. Le filtre n'est pas auto-de
 
 <!-- BENCH:END -->
 
+### Comparaison de l'accélération vectorielle multiplateforme
+
+Testé sur un Apple M2 Max avec `cargo +nightly bench -p xor_filter --bench simd` (262 144 clés, 100 000 requêtes, résultats strictement identiques pour tous les chemins vectoriels et scalaires) :
+
+- `FastLocalBloom` (cas positif) : scalaire 197,35 M requêtes/s, vectoriel 368,69 M requêtes/s, par lots 405,07 M requêtes/s
+- `FastLocalBloom` (cas négatif) : scalaire 72,76 M requêtes/s, vectoriel 379,43 M requêtes/s, par lots 429,46 M requêtes/s
+- `Ribbon` (7 bits, cas positif) : scalaire 22,09 M requêtes/s, vectoriel 93,79 M requêtes/s, par lots 110,89 M requêtes/s
+- `Ribbon` (7 bits, cas négatif) : scalaire 22,57 M requêtes/s, vectoriel 93,92 M requêtes/s, par lots 112,53 M requêtes/s
+- `Ribbon` (8 bits, cas positif) : scalaire 26,56 M requêtes/s, vectoriel 175,78 M requêtes/s, par lots 247,82 M requêtes/s
+- `Ribbon` (8 bits, cas négatif) : scalaire 26,70 M requêtes/s, vectoriel 175,50 M requêtes/s, par lots 253,93 M requêtes/s
+- `Bf8` (détection par lots) : cas positif 1 046,87 M requêtes/s, cas négatif 982,24 M requêtes/s
+
 « Pre-hash » signifie que l'entrée est déjà un `u64` issu de `ihash::hash64` ; le filtre n'effectue qu'une rotation de bits par seed, sans calculer le hash complet. Pour la comparaison avec `xorf` et `xorfilter-rs`, regardez cette ligne : les trois ne testent que le filtre lui-même. « ihash key » inclut le coût de hash de chaque clé et représente le temps de bout en bout depuis les bytes bruts de la clé jusqu'au filtre.
 
 Le chemin de requête effectue, par clé, 3 lectures de fingerprint, 3 XOR et une comparaison, sans branche. La requête par lot de 4 intercale les 12 lectures ; pour les petites partitions résidant en L1, c'est environ 10 % plus rapide que les requêtes individuelles.
@@ -91,6 +103,7 @@ La même clé doit utiliser la même fonction de hash à l'écriture et à la re
 - `Bf8::from_sorted_hashes(&hashes)` : exige un ordre strictement croissant, évite le tri et la copie, adapté aux hashes déjà triés à la phase de construction SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)` : reconstruit un filtre owned à partir du descripteur et des fingerprints détenus par l'appelant. L'appelant doit d'abord vérifier le crc32 externe et la longueur.
 - `Scratch::with_capacity(key_n)` réserve un tampon réutilisable. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` réutilisent le même tampon pour éviter la réallocation des arrays de peeling à chaque partition. Le tampon n'est pas sérialisé ; le tableau de construction pur fait environ 26 octets/clé, environ 34 octets/clé avec le buffer de hash.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (ou `with_key_count_and_bits`) : constructeur de filtre de Bloom par blocs alignés sur 64 octets, destiné à une construction en un seul passage en flux continu ; `push_hash` définit directement les bits sans mettre en cache le tableau complet des hachages, `finish()` renvoie `None` en cas d'entrée vide, et `byte_len_for_keys` permet d'estimer à l'avance le nombre d'octets à allouer.
 
 ### Requête
 
@@ -147,4 +160,4 @@ La construction Binary Fuse peut échouer sur des entrées extrêmes et renvoyer
 
 La corruption du contenu des fingerprints ne peut pas être détectée par la vérification de disposition. Le côté lecture doit d'abord vérifier le crc32 externe, puis appeler `Ref::from_parts` ; en omettant la vérification, une clé présente pourrait être jugée absente. Incohérence de disposition : renvoi de `Error::InvalidLayout` ou `Error::LengthMismatch`.
 
-L'implémentation dépend de [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) et [ihash](https://crates.io/crates/ihash), tous compatibles `no_std`.
+L'implémentation dépend de [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) et [ihash](https://crates.io/crates/ihash), tous compatibles avec `no_std`. Lorsque la fonctionnalité `std` est activée, `FastLocalBloom`, `FastBloom` et `Ribbon` activent automatiquement l'accélération vectorielle multiplateforme via `fearless_simd` ; sinon, ils reviennent à une implémentation scalaire.

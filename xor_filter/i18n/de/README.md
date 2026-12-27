@@ -30,6 +30,18 @@ Keine Abhängigkeit von `std`, nur `alloc` wird verwendet. Der Filter ist nicht 
 
 <!-- BENCH:END -->
 
+### Vergleich der plattformübergreifenden Vektorbeschleunigung
+
+Mit `cargo +nightly bench -p xor_filter --bench simd` auf einem Apple M2 Max gemessen (262144 Schlüssel, 100.000 Abfragen; alle Vektor- und Skalarpfade liefern identische Ergebnisse):
+
+- `FastLocalBloom` Treffer: Skalar 197,35 M Abfragen/s, Vektor 368,69 M Abfragen/s, Batch 405,07 M Abfragen/s
+- `FastLocalBloom` Fehlschlag: Skalar 72,76 M Abfragen/s, Vektor 379,43 M Abfragen/s, Batch 429,46 M Abfragen/s
+- `Ribbon` 7-Bit-Treffer: Skalar 22.09 M Abfragen/s, Vektor 93.79 M Abfragen/s, Batch 110.89 M Abfragen/s
+- `Ribbon` 7-Bit-Fehlgriff: Skalar 22.57 M Abfragen/s, Vektor 93.92 M Abfragen/s, Batch 112.53 M Abfragen/s
+- `Ribbon` 8-Bit-Treffer: Skalar 26.56 M Abfragen/s, Vektor 175.78 M Abfragen/s, Batch 247.82 M Abfragen/s
+- `Ribbon` 8-Bit-Fehlgriff: Skalar 26.70 M Abfragen/s, Vektor 175.50 M Abfragen/s, Batch 253.93 M Abfragen/s
+- `Bf8` Batch-Abfrage: Treffer 1046.87 M Abfragen/s, Fehlgriff 982.24 M Abfragen/s
+
 „Pre-Hashing" bedeutet, dass die Eingabe bereits ein `u64`-Wert von `ihash::hash64` ist; der Filter führt nur eine Bitrotation gemäß Seed durch und berechnet keinen vollständigen Hash mehr. Beim Vergleich mit `xorf` und `xorfilter-rs` ist diese Zeile maßgeblich – alle drei messen nur den Filter selbst. „ihash key" enthält die Hashkosten pro Schlüssel und steht für die End-to-End-Laufzeit vom Rohtschlüssel bis zum Filter.
 
 Der Abfragepfad führt pro Schlüssel genau 3 Fingerprint-Lesezugriffe, 3 XOR-Operationen und 1 Vergleich durch – ohne Verzweigungen. Die 4-Wege-Batch-Abfrage verschränkt 12 Lesezugriffe; bei kleinen Partitionen im L1-Cache ist sie ca. 10 % schneller als die schließweise Abfrage.
@@ -91,6 +103,7 @@ Derselbe Schlüssel muss beim Schreiben und beim Abfragen denselben Hash-Algorit
 - `Bf8::from_sorted_hashes(&hashes)`: Erwartet streng aufsteigende Reihenfolge; spart Sortierung und Kopie – geeignet für im SST-Build bereits sortierte Hashes.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: Rekonstruiert einen owned-Filter aus vom Aufrufer gehaltenen Descriptor und Fingerprint. Der Aufrufer muss zuvor die äußere CRC32 und die Länge überprüfen.
 - `Scratch::with_capacity(key_n)`: Reserviert wiederverwendbaren Zwischenspeicher. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` nutzen denselben Zwischenspeicher, um die wiederholte Allokation der Peeling-Arrays pro Partition zu vermeiden. Der Zwischenspeicher wird nicht serialisiert; die reinen Build-Arrays betragen ca. 26 B/Schlüssel, mit Hash-Puffer ca. 34 B/Schlüssel.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (oder `with_key_count_and_bits`): Ein 64-Byte-ausgerichteter, blockbasierter Bloom-Filter-Buildern für den sequentiellen Ein-Pass-Bau; `push_hash` setzt Bits direkt, ohne das vollständige Hash-Array zu zwischenspeichern, `finish()` gibt bei leerer Eingabe `None` zurück; mit `byte_len_for_keys` lässt sich die zu reservierende Byteanzahl im Voraus abschätzen.
 
 ### Abfrage
 
@@ -147,4 +160,4 @@ Der Binary-Fuse-Build kann bei extremen Eingaben fehlschlagen und `Error::BuildF
 
 Eine Korruption des Fingerprint-Inhalts lässt sich nicht über die Layout-Validierung feststellen. Die Leseseite muss zuerst die äußere CRC32 überprüfen und dann `Ref::from_parts` aufrufen; das Überspringen der Validierung kann dazu führen, dass vorhandene Schlüssel als nicht vorhanden erkannt werden. Inkonsistentes Layout ergibt `Error::InvalidLayout` oder `Error::LengthMismatch`.
 
-Die Implementierung hängt von [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) und [ihash](https://crates.io/crates/ihash) ab – alle drei sind für `no_std` geeignet.
+Die Implementierung hängt von [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) und [ihash](https://crates.io/crates/ihash) ab, die alle unter `no_std` verwendet werden können. Bei aktiviertem `std`-Feature aktivieren `FastLocalBloom`, `FastBloom` und `Ribbon` über `fearless_simd` automatisch plattformübergreifende Vektorbeschleunigung; andernfalls wird auf die Skalarimplementierung zurückgegriffen.

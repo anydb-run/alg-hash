@@ -11,13 +11,13 @@ AES ۋرۇن فۇنكسىيەسىگە ئاساسلانغان پلاتفورما 
 
 `ihash` قوشۇمچە بىردەك بولغان 32 / 64 / 128 / 256 بىتلىق خۇلاسە، خالىغان ئۇزۇنلۇقتىكى ئېقىم شەكىللىك ئاچقۇچ ئېقىمى ۋە 8 بايتلىق خاش جەدۋىلى ھالىتىنى تەمىنلەيدۇ.
 
-چىقىش `x86_64`، `x86`، `aarch64`، ئىچكى سكايار T-table زاپاس ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ۋە ساپ CPU يۇمشاق بېلىك ۋېكتور ([fearless_simd](https://docs.rs/fearless_simd)) ئارىسىدا ھەر بىر بىت بويىچە تەڭ بولۇپ، `#![no_std]` ۋە C ABI ئېكسپورتىنى قوللايدۇ.
+`x86_64`، `x86`، `aarch64`، ئىچكى قۇرۇلما سكالار T-table زاپاسى（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)） ۋە ساپ CPU يۇمشاق دېتال ۋېكتورى（[fearless_simd](https://docs.rs/fearless_simd)） ئارىسىدا بىت سەۋىيەسىدە تەڭ بولۇپ، `#![no_std]` ۋە C ABI سىرتقا چىقىرىشنى قوللايدۇ.
 
 ${ ./bench/overview.md }
 
 ## ئىشلىتىش
 
-تولۇق مەسىلە كودى [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) دا كۆرۈلىدۇ، ئىجرا بۇيرۇقى:
+تولۇق مىسال كودىنى [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) دىن كۆرۈڭ، ئىجرا قىلىش بۇيرۇقى:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`، `Stream::from_root(root)`، `root()`، `position()`، `seek(pos)`، `fill(out)`، `xor_keystream(buf)`، `std` ئاچىلغاندا `std::io::Read` نى ئەمەلگە ئاشۇرىدۇ
 - `IHasher`: `new()`، `finish_u128()`، `core::hash::Hasher` نى ئىجرا قىلىدۇ
 - `IBuildHasher`: `new()`، `default()` (`std` ئاستىدا ھەر ئېقىم ئۈچۈن تاسادىپىي مۇستەقىل پۇس، `no_std` ئاستىدا پۇس `0` غا قايتىدۇ)
-- `HashMap<K, V>`، `HashSet<T>`، `HashMapExt`، `HashSetExt` (`std` ئېچىلغاندا تەمىنلىنىدۇ، `new()` ۋە `with_capacity(cap)` نى قوللايدۇ)
+- `HashMap<K, V>`، `HashSet<T>`، `Entry`، `OccupiedEntry`، `VacantEntry`، `HashMapExt`، `HashSetExt`（`std` قوزغىتىلغاندا `hashbrown` غا ئاساسەن تەمىنلىنىدۇ، `new()` ۋە `with_capacity(cap)` نى قوللايدۇ）
 
 ### ئېنىق ئۇرۇق مودۇلى
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### پۈتۈنلەي يۇمشاق دېتال زاپىسى ۋە C كۆرۈنمە يۈزى
 
 - `ihash::cpu` (خۇسۇسىيەت `cpu` كېرەك): يىلتىز مۆدۇلدىكى بارلىق فۇنكسىيەلەرنىڭ، `Stream`، `IHasher`، `IBuildHasher`، `HashMap` / `HashSet` (خۇسۇسىيەت `std` كېرەك، يىلتىز مۆدۇل `HashMapExt` / `HashSetExt` نى ئورتاق ئىشلىتىدۇ) ۋە `cpu::seed` قىسمۆدۇلنىڭ ئەكسىنى كۆچۈرىدۇ، ھەق ئەركىن فۇنكسىيەلەر، `Stream`، `IHasher`، `IBuildHasher` ۋە پۇسلۇق توپلام قۇرۇلۇش ئۈچۈن `fearless_simd::Level` نى بېلگىلەيدىغان `*_with_level`، `with_level` ۋە `from_root_with_level` كىرىش نۇقتىلىرىنى ئېچىدۇ.
-- `ihash::c` (خۇسۇسىيەت `c` كېرەك): باشلىق ھۆججەت [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) بىلەن ماس كېلىدىغان C ABI سىمۋوللىرىنى (`ihash_hash32`، `ihash_hash64`، `ihash_hash128`، `ihash_hash128_out`، `ihash_hash256`، `ihash_hash_xof`، `ihash_xor_stream` ۋە ماس `*_seed` كىرىش نۇقتىلىرى) ئېكسپورت قىلىدۇ، `cargo rustc -p ihash --release --features c --crate-type staticlib` ئىجرا قىلىپ سايتىك كۇتۇپخانىسى ياساش مۇمكىن.
+- `ihash::c`（`c` ئالاھىدىلىكى كېرەك）： باشقۇرۇش ھۆججىتى [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) بىلەن بىردەك C ABI بەلگىلىرىنى سىرتقا چىقىرىدۇ（`ihash_hash32`، `ihash_hash64`، `ihash_hash128`، `ihash_hash128_out`، `ihash_hash256`، `ihash_hash_xof`، `ihash_xor_stream` ۋە ماس `*_seed` كىرىش نۇقتىلىرى）؛ `cargo rustc -p ihash --release --features c --crate-type staticlib` بۇيرۇقى بىلەن تۇراقلىق كىتابخانا قۇرغىلى بولىدۇ.
 
 ## ئالاھىدىلىك ئالماشتۇرغۇچىلىرى
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - قوش مەنىلىك AES بىرلەشتۈرۈش: تىزىش مەزگىلىدە `AesMode` ئارقىلىق `PreXor` (`aarch64` نىڭ ئەسلى `aese + aesmc` ماكرو بىرلەشتۈرۈشى ۋە سكايار T-table) بىلەن `PostXor` (`x86` / `x86_64` نىڭ ئەسلى `aesenc` / `aesenclast`) نىڭ XOR بىرلەشتۈرۈش تەرتىپىنى پەرقلايدۇ، قىزىق ھالقىغا قوشۇمچە XOR بۇيرۇقى كىرگۈزمەيدۇ.
 - ستاتىكىلىق ئىچكىلاش ۋە چۈشۈن رېتىم تەقسىملەش: `std` ئاستىدا ئېھتىياجغا قاراپ `AVX-512F + VAES`، `AVX2 + VAES`، `AVX + AES`، `SSE2 + AES`، `ARMv8 AES + NEON` ياكى سكايار T-table غا تەقسىملەيدۇ؛ `x86` / `x86_64` تىزىش مەزگىلىدە `+aes,+sse2` ئېچىلغاندا، `0..=128 B` بىۋاسىتە ئىچكىلاشتۇرۇلىدۇ، `> 128 B` يەنىلا چۈشۈن رېتىم تەكشۈرۈش بويىچە ئاپتوماتىك كەڭرەك ئارقا تەرەپكە كۆتۈرۈلىدۇ.
-- تەك شۇئوار ۋېكتور ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` بولسا 64 كىلل تەڭشىكلىك 4×1 KiB سكالار T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ئارقىلىق؛ `129..=2048 B` بولسا 4 / 8 قاتارلىق بەلۈك بۆلۈش؛ `> 2048 B` بولسا ھەر بېرىل 32 گۇرۇپپا قوش بەلۈك 4 گۇرۇپپا 64B ھالەت كېسىكىنى ئورنىدىلا ئايلاندۇرۇپ 16 قاتار ھالەتنى ئىلگىرىلەتكەن ھالدا رېگىستەر ئېشىپ كېتىشنى بېسىدۇ؛ `>= 64 B` ئىلەم شەكىلدە چىقىرىش 4 بۆلەك پاراللېل 3 مۇر SIMD CTR؛ [fearless_simd](https://docs.rs/fearless_simd) ئاساسىدا پلاتفورما شەرتلىك تىزىملىتىشتىن قۇتۇلغان بۆلۈش، كەڭ كىلل كەست ھەددەپ كېتىش ئارقا قاتار (NEON `TBL4`، AVX-512، WASM) پۈتۈن كەست S-box، AVX2 / SSE4.2 `GF((2^4)^2)` بىرىكمە رېگىستەر بۇلۇڭ شەكىللىك ھەددەپ كېتىش، قاتار سىرتىق يوق بولغاندا ئاپتوماتىك سكالار T-table گە قايتىدۇ، نەتىجە بىت-بىت ئوخشاش.
+- ساپ يۇمشاق دېتال ۋېكتورى（[ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)）： `<= 128 B` بولغاندا 64 بایت توغرىلانغان 4×1 KiB سكالار T-table（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)） ئىشلىتىلىدۇ؛ `129..=2048 B` بولغاندا 4 / 8 يوللۇق بەلباغلىق پارچىلاش ئىشلىتىلىدۇ؛ `> 2048 B` بولغاندا ھەر بىر توپلام 32 گۇرۇپپا، 2 بەلباغلىق ھالەت بويىچە 4 گۇرۇپپا 64B ھالەت قىسمىنى يەرلىك ئايلاندۇرۇپ، 16 يوللۇق ھالەتنى ئىلگىرى سۈرۈپ رېگىستېر تاشقىغا تېشىپ چىقىشنىڭ ئالدىنى ئالىدۇ؛ `>= 64 B` ئېقىملىق چىقىرىش 4 پارچىلىق پاراللېل 3 قېتىملىق SIMD CTR ئىشلىتىدۇ؛ [fearless_simd](https://docs.rs/fearless_simd) غا ئاساسەن پلاتفورما شارائىتىغا قاراپ نۆل شارائىتتا تارقاتىدۇ، كەڭ بایتلىق ئىزدەش تەختىسى ئارقا قىسمى（NEON `TBL4`، AVX-512، WASM） تولۇق تەختىلىك S-box ئىشلىتىدۇ، AVX2 / SSE4.2 بولسا `GF((2^4)^2)` مۇرەككەپ مەيدان قۇلۇپسىمان ئىزدەش تەختىسىنى ئىشلىتىدۇ؛ قاتتىق دېتالدا بایت ئالماشتۇرۇش ئىقتىدارى بولمىسا سكالار T-table غا ئاپتوماتىك قايتىدۇ، نەتىجىلەر بىت سەۋىيەسىدە بىردەك بولىدۇ.
 
 ### ھەش جەدۋەل ھالىتى ۋە پۇس ئايرىش
 
 `IHasher` ئېقىملىق ھالەتنى بىر 8 بايتلىق `u64` غا سىقىدۇ: مۇقىم ئۇزۇنلۇقتىكى پۈتۈن سان ۋە `0..=64 B` كېسىك يېزىشى 64×64->128 بىتلىق قاتلانما كۆپەيتىش تېز يولىدىن ماڭىدۇ، `> 64 B` كېسىك يېزىشى ئاساسلىق AES 64 بىتلىق يولىغا قايتىدۇ (128 بىتلىق چىقىش `finish_u128` ھالەتكە يەنە بىر قېتىم قاتلانما كۆپەيتىش قىلىپ يۇقىرى 64 بىتنى ھاسىل قىلىدۇ).
 
-`std` ئېچىلغاندا، `IBuildHasher::default()` ئېقىم يەرلىك `RandomState` تىن باشلانغان پۇس ئورنىدىن قۇلۇپسىز ئالتۇن نىسبەت قەدىمىنى ئىجرا قىلىپ ۋە قاتلاپ ھەر جەدۋەلگە مۇستەقىل پۇس كەلتۈرۈپ چىقىرىدۇ، 8 بايتلىق ھالەت ھەجىمىنى ساقلاپ تۇرۇپ كۇنۇپ ئارا/جەدۋەل ئارا ھەش تۇپانىغا تاقابىل تۇرىدۇ (سېلىشتۇرما سىناق [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) دىن قاراڭ).
+`std` قوزغىتىلغاندا، `IBuildHasher::default()` توك يولى يەرلىك `RandomState` دىن دەسلەپلەشتۈرۈلگەن ئۇرۇق ئورنىدىن قۇلۇپسىز ئالتۇن نىسبەت قەدەملىك ھېسابلاش ئېلىپ بېرىپ، ھەر بىر جەدۋەلگە مۇستەقىل ئۇرۇق ھاسىل قىلىدۇ؛ بۇ 8 بایتلىق ھالەت ھەجىمىنى ساقلاپ قالىدىغان ھاماندا ئاچقۇچلار ۋە جەدۋەللەر ئارىسىدىكى ھاش قىزغىن تاشقىنلىنىشىغا قارشى تۇرىدۇ（سېلىشتۇرۇش سىنىقىنى [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) دىن كۆرۈڭ）。
 
 ${ ./bench/detail.md }

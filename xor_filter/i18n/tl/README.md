@@ -30,6 +30,18 @@ Hindi nakadepende sa `std`, gumagamit lamang ng `alloc`. Hindi nag-self-describe
 
 <!-- BENCH:END -->
 
+### Paghahambing ng cross-platform vector acceleration
+
+Sinubukan gamit ang `cargo +nightly bench -p xor_filter --bench simd` sa Apple M2 Max (262,144 na key, 100,000 query; ganap na magkatugma ang mga resulta ng lahat ng vector at scalar path):
+
+- `FastLocalBloom` hit: scalar 197.35 M query/s, vector 368.69 M query/s, batch 405.07 M query/s
+- `FastLocalBloom` miss: scalar 72.76 M query/s, vector 379.43 M query/s, batch 429.46 M query/s
+- `Ribbon` 7-bit hit: scalar 22.09 M query/s, vector 93.79 M query/s, batch 110.89 M query/s
+- `Ribbon` 7-bit miss: scalar 22.57 M query/s, vector 93.92 M query/s, batch 112.53 M query/s
+- `Ribbon` 8-bit hit: scalar 26.56 M query/s, vector 175.78 M query/s, batch 247.82 M query/s
+- `Ribbon` 8-bit miss: scalar 26.70 M query/s, vector 175.50 M query/s, batch 253.93 M query/s
+- `Bf8` batch probing: hit 1046.87 M query/s, miss 982.24 M query/s
+
 "Pre-hashed" ay ibig sabihin ang input ay `u64` na mula sa `ihash::hash64`, ang filter ay gumagawa lamang ng isang bit rotation ayon sa seed, hindi na binubuo ang buong hash. Sa paghahambing sa `xorf` at `xorfilter-rs`, tingnan ang linya na ito; lahat ay susukat lamang ang filter mismo. "ihash key" ay kasama ang hash cost bawat key, kinakatawan ang end-to-end na oras mula sa raw key bytes hanggang sa pagsapasok sa filter.
 
 Ang query path ay may fixed na 3 fingerprint read, 3 XOR, isang comparison bawat key, walang branch. Ang 4-way batch query ay nag-i-interleave ng 12 reads; kapag nasa L1 ang maliliit na partition, humigit-kumulang 10% mas mabilis kaysa sa per-item query.
@@ -91,6 +103,7 @@ Ang parehong key ay dapat gamitin ang parehong hash function sa pag-write at pag
 - `Bf8::from_sorted_hashes(&hashes)`: nangangailangan ng strictly increasing; naiiwasan ang pag-sort at pag-copy, angkop sa mga hash na naka-sort na sa SST build stage.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: bumubuo ng owned filter mula sa descriptor at fingerprint ng caller. Dapat i-verify muna ng caller ang outer crc32 at haba.
 - `Scratch::with_capacity(key_n)` ay nagrereserve ng reusable na scratch space. Ang `from_keys_with`, `try_from_hashes_with`, at `from_sorted_hashes_with` ay nagre-reuse ng parehong scratch, iniiwasan ang paulit-ulit na pag-allocate ng peeling array bawat partition. Hindi iseserialize ang scratch; ang pure build array ay humigit-kumulang 26 B/key, kasama ang hash buffer ay humigit-kumulang 34 B/key.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (o `with_key_count_and_bits`): isang 64-byte-aligned, block-based na Bloom filter builder na idinisenyo para sa one-pass streaming construction; ang pagtawag sa `push_hash` ay direktang nagse-set ng mga bit nang hindi nagca-cache ng buong hash array, at ang `finish()` ay nagbabalik ng `None` kapag walang input. Ang `byte_len_for_keys` ay maaaring gamitin upantiyain nang maaga ang bilang ng bytes na ilalaan.
 
 ### Query
 
@@ -147,4 +160,4 @@ Ang Binary Fuse build ay maaaring mag-fail sa extreme input, bumabawi ng `Error:
 
 Ang corruption ng fingerprint content ay hindi matukoy sa pamamagitan ng layout validation. Dapat i-verify muna ng reader ang outer crc32, bago tawagin ang `Ref::from_parts`; kung ilaktad ang validation, maaaring ang isang umiiral na key ay isipang walang nandoon. Ang layout mismatch ay bumabawi ng `Error::InvalidLayout` o `Error::LengthMismatch`.
 
-Ang implementation ay nakadepende sa [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror), at [ihash](https://crates.io/crates/ihash); lahat ay gumagana sa `no_std`.
+Nakadepende ang implementasyon sa [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror), at [ihash](https://crates.io/crates/ihash), na lahat ay magagamit sa `no_std`. Kapag naka-enable ang `std` feature, awtomatikong ginagamit ng `FastLocalBloom`, `FastBloom`, at `Ribbon` ang cross-platform vector acceleration sa pamamagitan ng `fearless_simd`; kapag hindi naka-enable, babalik ito sa scalar implementation.

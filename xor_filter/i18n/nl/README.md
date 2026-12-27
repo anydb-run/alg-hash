@@ -30,6 +30,18 @@ Geen afhankelijkheid van `std`, alleen `alloc`. De filter is niet zelfbeschrijve
 
 <!-- BENCH:END -->
 
+### Vergelijking van cross-platform vectorversnelling
+
+Gemeten op een Apple M2 Max met `cargo +nightly bench -p xor_filter --bench simd` (262144 sleutels, 100.000 queries; de resultaten van alle vector- en scalaire paden zijn volledig identiek):
+
+- `FastLocalBloom`-treffer: scalair 197,35 M query/s, vector 368,69 M query/s, batch 405,07 M query/s
+- `FastLocalBloom`-geen treffer: scalair 72,76 M query/s, vector 379,43 M query/s, batch 429,46 M query/s
+- `Ribbon` 7-bit treffer: scalair 22,09 M query/s, vector 93,79 M query/s, batch 110,89 M query/s
+- `Ribbon` 7-bit geen treffer: scalair 22,57 M query/s, vector 93,92 M query/s, batch 112,53 M query/s
+- `Ribbon` 8-bit treffer: scalair 26,56 M query/s, vector 175,78 M query/s, batch 247,82 M query/s
+- `Ribbon` 8-bit geen treffer: scalair 26,70 M query/s, vector 175,50 M query/s, batch 253,93 M query/s
+- `Bf8`-batchdetectie: treffer 1046,87 M query/s, geen treffer 982,24 M query/s
+
 "Vooraf-gehasht" betekent dat de invoer al een `u64` van `ihash::hash64` is; de filter voert alleen één bitrotatie op basis van de seed uit en berekent geen volledige hash meer. Bij vergelijking met `xorf` en `xorfilter-rs` is dit de relevante rij, alle drie testen uitsluitend de filter zelf. "ihash key" omvat de hashing-kosten per sleutel en staat voor de end-to-end-duur van de ruwe sleutelbytes tot de filter.
 
 Het querypad voert per sleutel exact 3 fingerprint-lezingen, 3 XOR-bewerkingen en 1 vergelijking uit, zonder branch. 4-weg batchqueries wisselen 12 lezingen af en zijn bij kleine partitions in de L1-cache ongeveer 10% sneller dan per-item queries.
@@ -91,6 +103,7 @@ Dezelfde sleutel moet bij zowel schrijven als queryen dezelfde hashfunctie gebru
 - `Bf8::from_sorted_hashes(&hashes)`: vereist strikt stijgend, bespaart sortering en kopie, geschikt voor hashes die al gesorteerd zijn in de SST-bouwfase.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: herbouwt een owned filter uit door de aanroeper bezeten descriptor en fingerprints. De aanroeper moet eerst de externe crc32 en lengte verifiëren.
 - `Scratch::with_capacity(key_n)` reserveert herbruikbare tijdelijke opslag. `from_keys_with`, `try_from_hashes_with` en `from_sorted_hashes_with` hergebruiken dezelfde tijdelijke opslag, waardoor herhaalde allocatie van peeling-arrays per partition wordt vermeden. Tijdelijke opslag wordt niet geserialiseerd; de pure bouwarrays zijn circa 26 B/sleutel, inclusief hash-buffers circa 34 B/sleutel.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (of `with_key_count_and_bits`): een 64-byte-uitgelijnde, bloksgewijze Bloom-filterbuilder voor gestroomde eenmalige constructie; `push_hash` zet bits direct zonder de volledige hasharray te cachen, en `finish()` geeft `None` terug bij lege invoer. Het benodigde aantal allocatiebytes kan vooraf worden geschat met `byte_len_for_keys`.
 
 ### Query
 
@@ -147,4 +160,4 @@ Binary Fuse-bouwen kan bij extreme invoer mislukken en `Error::BuildFailed` teru
 
 Corruptie in de fingerprint-inhoud kan niet worden opgespord via layoutverificatie. De leeslaag moet eerst de externe crc32 verifiëren voordat `Ref::from_parts` wordt aangeroepen; overslaan van de verificatie kan leiden tot het foute oordeel dat een bestaande sleutel niet aanwezig is. Een inconsistent layout geeft `Error::InvalidLayout` of `Error::LengthMismatch` terug.
 
-De implementatie is afhankelijk van [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) en [ihash](https://crates.io/crates/ihash), allen compatibel met `no_std`.
+De implementatie is afhankelijk van [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) en [ihash](https://crates.io/crates/ihash), die allemaal in `no_std` gebruikt kunnen worden. Wanneer de `std`-feature is ingeschakeld, gebruiken `FastLocalBloom`, `FastBloom` en `Ribbon` via `fearless_simd` automatisch cross-platform vectorversnelling; anders wordt teruggevallen op de scalaire implementatie.

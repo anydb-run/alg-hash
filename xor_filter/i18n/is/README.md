@@ -30,6 +30,18 @@ Engin óháð `std`, aðeins `alloc`. Sívarinn er ekki sjálfskýrandi: lýsire
 
 <!-- BENCH:END -->
 
+### Samanburður vektorhröðunar á tvöföldum vettvöngum
+
+Prófað beint á Apple M2 Max með `cargo +nightly bench -p xor_filter --bench simd` (262144 lyklar, 100.000 fyrirspurnir; niðurstöður allra vektor- og skalarleiða eru nákvæmlega sömu):
+
+- `FastLocalBloom`-samsvörun: skali 197.35 M query/s, vektor 368.69 M query/s, hópur 405.07 M query/s
+- `FastLocalBloom`-ekki samsvörun: skali 72.76 M query/s, vektor 379.43 M query/s, hópur 429.46 M query/s
+- `Ribbon` 7 bita samsvörun: skali 22.09 M query/s, vektor 93.79 M query/s, hópur 110.89 M query/s
+- `Ribbon` 7 bita ekki samsvörun: skali 22.57 M query/s, vektor 93.92 M query/s, hópur 112.53 M query/s
+- `Ribbon` 8 bita samsvörun: skali 26.56 M query/s, vektor 175.78 M query/s, hópur 247.82 M query/s
+- `Ribbon` 8 bita ekki samsvörun: skali 26.70 M query/s, vektor 175.50 M query/s, hópur 253.93 M query/s
+- `Bf8` hópskoðun: samsvörun 1046.87 M query/s, ekki samsvörun 982.24 M query/s
+
 „Forhush" þýðir að inngangurinn er þegar `u64` frá `ihash::hash64`, sívarinn gerir aðeins eina bitasnúning eftir fræ, reiknar ekki fullan hush. Við samanburð á `xorf` og `xorfilter-rs` skoðið þessa línu, öll þrjú mæla aðeins sívarann sjálfan. „ihash-lykill" inniheldur hushkostnað fyrir hvern lykil og táknar tíma frá frumlykilbítum og inn í sívarann, frá enda og til enda.
 
 Forspurnarradi hefur fastan þrír fingrafralestir, þrír XOR og einn samanburður fyrir hvern lykil, engin greining. 4-vega batch-forspurn krossar 12 lestir saman, smá hlutir í L1 eru um 10% hraðari en röðforspurnir.
@@ -91,6 +103,7 @@ Sami lykill við rit og forspurn verður að nota sama hushfall. Lykilagjörv er
 - `Bf8::from_sorted_hashes(&hashes)`: krefst strauks jafnframa aukandi, sparar raðun og afrit, hentugur fyrir raðað hush úr SST-smíðatímabil.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: endurbyggir eigin sívarann úr lýsireiti og fingrafra kallarins. Kallandi verður fyrst að staðreyna ytri crc32 og lengd.
 - `Scratch::with_capacity(key_n)`: úthlutar endurnýjanlegt skrifapleiti. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` endurnýta sama skrifapleiti, forðist endurtekin peilingaröð-úthlutun fyrir hvern hlut. Skrifapleiti er ekki raðrifið, hrein smíðunaröð u.þ.b. 26 B/lykill, með hush-buffur u.þ.b. 34 B/lykill.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (eða `with_key_count_and_bits`): 64-bíta stilltur blokkbúinn Bloom-smiður fyrir einferðarstreymisuppbyggingu; `push_hash` stillir bita beint án þess að geyma heilt hash-fylki, `finish()` skilar `None` þegar inntak er autt, og `byte_len_for_keys` má nota til að meta tilgreinda bítastærð fyrirfram.
 
 ### Forspurn
 
@@ -147,4 +160,4 @@ Binary Fuse smíðun getur mistakist við endurta inngöngur, skilar `Error::Bui
 
 Gervileiðsla fingrafra kemst ekki upp við uppdráttarstærð. Lesandi verður fyrst að staðreyna ytri crc32, síðan kalla `Ref::from_parts`; að sleppa staðreyndun getur rangt ályktað til staðar lykla sem ekki til staðar. Uppdráttarmismunur skilar `Error::InvalidLayout` eða `Error::LengthMismatch`.
 
-Gerðin ferðast á [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) og [ihash](https://crates.io/crates/ihash), öll notuð á `no_std`.
+Útfærslan er háð [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) og [ihash](https://crates.io/crates/ihash), sem öll styðja `no_std`. Þegar `std`-eiginleikinn er virkaður virkja `FastLocalBloom`, `FastBloom` og `Ribbon` sjálfkrafa vektorhröðun á tvöföldum vettvöngum með `fearless_simd`; annars fellið til skalarútfærslu.

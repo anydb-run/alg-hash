@@ -11,13 +11,13 @@
 
 `ihash` хулосаҳои мутобиқи префикс бо 32 / 64 / 128 / 256 бит, ҷараёни калидии ҷараёнӣ бо дарозии дилхоҳ ва ҳолати ҷадвали хеш бо 8 байтро таъмин мекунад.
 
-Бароварда дар байни `x86_64`, `x86`, `aarch64`, захираи дохилии скалярии T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ва вектори нармафзории танҳо CPU ([fearless_simd](https://docs.rs/fearless_simd)) бит ба бит баробар аст, `#![no_std]` ва содироти C ABI-ро дастгирӣ мекунад.
+Баромад дар байни `x86_64`, `x86`, `aarch64`, захираи дохилии скалярии T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ва вектори холиси нармафзории CPU ([fearless_simd](https://docs.rs/fearless_simd)) бит ба бит баробар аст ва `#![no_std]` ва содиркунии ABI-и C-ро дастгирӣ мекунад.
 
 ${ ./bench/overview.md }
 
 ## Истифода
 
-Коди намунавии пурра [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs)-ро бинед, фармони иҷро:
+Намунаи пурраи кодро дар [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) бинед; фармони иҷро:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, вақте `std` фаъол аст, `std::io::Read`-ро иҷро мекунад
 - `IHasher`: `new()`, `finish_u128()`, иҷрои `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (дар `std` барои ҳар ришта тухмии тасодуфии алоҳида, дар `no_std` ба тухмии захираи `0` бармегардад)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (ҳангоми фаъол будани `std` пешниҳод мешаванд, `new()` ва `with_capacity(cap)`-ро дастгирӣ мекунанд)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (ҳангоми фаъол кардани `std` бар асоси `hashbrown` пешниҳод мешаванд ва `new()` ва `with_capacity(cap)`-ро дастгирӣ мекунанд)
 
 ### Модули тухми ошкор
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### Эҳтиёти нармафзори холис ва интерфейси C
 
 - `ihash::cpu` (хусусияти `cpu` лозим аст): тамоми функсияҳои модули реша, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (ба `std` ниёз доранд, `HashMapExt` / `HashSetExt`-и модули решаро муштарак истифода мебаранд) ва зермодули `cpu::seed`-ро оина мекунад ва барои функсияҳои озод, `Stream`, `IHasher`, `IBuildHasher` ва сохторҳои маҷмӯӣ бо тухмӣ вурудҳои `*_with_level`, `with_level` ва `from_root_with_level`-ро бо таъини `fearless_simd::Level` пешниҳод мекунад.
-- `ihash::c` (хусусияти `c` лозим аст): рамзҳои C ABI-ро, ки ба файли сарлавҳаи [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) мувофиқанд, содир мекунад (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` ва вурудҳои мувофиқи `*_seed`), метавон бо иҷрои `cargo rustc -p ihash --release --features c --crate-type staticlib` китобхонаи статикиро сохт.
+- `ihash::c` (хусусияти `c` зарур аст): рамзҳои ABI-и C-ро, ки бо сарлавҳаи [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) мувофиқанд, содир мекунад (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` ва нуқтаҳои вуруди мувофиқи `*_seed`), метавонед `cargo rustc -p ihash --release --features c --crate-type staticlib`-ро иҷро карда китобхонаи статикӣ созед.
 
 ## Калидҳои хусусият
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - Ҳамгироии AES-и думаъно: дар вақти компилятсия тавассути `AesMode` тартиби ҳамгироии XOR-и `PreXor` (`aarch64` ҳамгироии макрои аслии `aese + aesmc` ва скалярии T-table) ва `PostXor` (`x86` / `x86_64` аслии `aesenc` / `aesenclast`) фарқ карда мешавад; ҳалқаи гарм дастури иловагии XOR ворид намекунад.
 - Дохилкунии статикӣ ва тақсимот дар вақти иҷро: дар `std` ҳангоми зарурат ба `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` ё скалярии T-table тақсим мешавад; ҳангоми дар `x86` / `x86_64` дар вақти компилятсия фаъол кардани `+aes,+sse2`, `0..=128 B` мустақиман дохил карда мешавад, `> 128 B` ҳанӯз аз рӯи ошкорсозии вақти иҷро ба бэкенди васеътар худкор боло мебарояд.
-- Вектори нармавҷоӣ ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` ба T-table-и скалярии 4×1 KiB-и 64-байтӣ баробаркунда мерасад ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` ба букки полосавии 4 / 8 роҳ мерасад, `> 2048 B` ҳар 32 гурӯҳи дуполоса дар як партӣ буришҳои 4 гурӯҳи ҳолати 64B-ро дар ҷо бо чархлӯб пеш мебарад, то 16 роҳи ҳолатро пеш равиш доҳад ва оферфлуи регистрро бозмедорад; `>= 64 B` хориҷи ҷорӣ бо 4 кӯна муwаликанда 3 даври SIMD CTR иҷро мешавад; бунёди [fearless_simd](https://docs.rs/fearless_simd) тақсимоти компилатсияи шартӣ бе кодҳои пурита, бакии ҷадвали байти васеъ (NEON `TBL4`, AVX-512, WASM) S-box-и ҷадвали пурраро истифода мекунад, AVX2 / SSE4.2 ҷадвали бурҷӣ дар ҳудуди мураккаби `GF((2^4)^2)`-ро истифода мекунад, вақте ки шимшуди байтии асоратбандӣ нест автоматӣ ба T-table-и скалярӣ бармегардад, натиҷа бит ба бит якхела аст.
+- Вектори холиси нармафзорӣ ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` аз T-table-и скалярии 4×1 KiB бо ҷойгиркунии 64-байта мегузарад ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` аз тақсимоти блокҳои 4- ё 8-роҳа мегузарад, `> 2048 B` ҳар гурӯҳи 32-гонаи ду тасма 4 буриши ҳолати 64B-ро ҷойивазкуни даврӣ пеш мебарад, то 16 ҳолат аз зиёдатии регистрҳо хализ шавад; `>= 64 B` баромади ҷараёнӣ аз 4 блоки ҳамзамон бо 3 даври SIMD CTR мегузарад; бар асоси [fearless_simd](https://docs.rs/fearless_simd) тақсимоти бе шарти шартӣ дар платформаҳо, бэкэндҳои ҷадвали байти васеъ (NEON `TBL4`, AVX-512, WASM) аз S-box-и пурраи ҷадвал мегузаранд, AVX2 / SSE4.2 аз ҷадвали минаравии майдони ҷузъиёти `GF((2^4)^2)` мегузаранд, ҳангоми набудани ивазкунии байтӣ дар сахтафзор ба таври худкор ба T-table-и скалярӣ бармегарданд, натиҷаҳо бит ба бит якхелаанд.
 
 ### Ҳолати ҷадвали ҳаш ва ҷудокунии тухмӣ
 
 `IHasher` ҳолати ҷараёниро ба як `u64`-и 8 байтӣ фишурда мекунад: навиштани ададҳои дарозии собит ва буришҳои `0..=64 B` аз роҳи тези зарби басташавандаи 64×64->128-битӣ меравад, навиштани буришҳои `> 64 B` ба роҳи асосии AES-и 64-битӣ бармегардад (баровардаи 128-битии `finish_u128` бори дигар зарби басташавандаро ба ҳолат иҷро карда, 64 бити болоиро ҳосил мекунад).
 
-Ҳангоми фаъол будани `std`, `IBuildHasher::default()` аз ҷои тухмии бо `RandomState`-и маҳаллии ришта инициализатсияшуда қадами бидуни қулфи таносуби тиллоӣ иҷро карда, тухмии алоҳидаро барои ҳар ҷадвал баста ҳосил мекунад ва ҳамзамон ҳаҷми ҳолати 8 байтиро нигоҳ дошта, ба сели ҳаши байни калидҳо/ҷадвалҳо муқовимат мекунад (санҷиши муқоисавӣ дар [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) оварда шудааст).
+Ҳангоми фаъол кардани `std`, `IBuildHasher::default()` аз ҷойи зарраи тасодуфӣ, ки бо `RandomState`-и маҳаллии ришта ибтидогузорӣ шудааст, қадами беқулфи нисбати тиллоиро иҷро карда, барои ҳар ҷадвал зарраи мустақил месозад; ҳангоми нигоҳ доштани ҳаҷми ҳолати 8-байта аз фаввораи хештасвиркунии байни калимаҳо ва ҷадвалҳо муҳофизат мекунад (барои санҷиши муқоисавӣ ба [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) нигаред).
 
 ${ ./bench/detail.md }

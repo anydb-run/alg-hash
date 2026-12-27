@@ -30,6 +30,18 @@
 
 <!-- BENCH:END -->
 
+### クロスプラットフォームにおけるベクトル高速化の比較
+
+`cargo +nightly bench -p xor_filter --bench simd` を使用して Apple M2 Max で実測（262144 キー、10 万回クエリ、すべてのベクトルパスとスカラーパスの結果は完全に一致）：
+
+- `FastLocalBloom` ヒット：スカラー 197.35 M query/s、ベクトル 368.69 M query/s、バッチ 405.07 M query/s
+- `FastLocalBloom` ミス：スカラー 72.76 M query/s、ベクトル 379.43 M query/s、バッチ 429.46 M query/s
+- `Ribbon` 7 ビットヒット：スカラー 22.09 M query/s、ベクトル 93.79 M query/s、バッチ 110.89 M query/s
+- `Ribbon` 7 ビットミス：スカラー 22.57 M query/s、ベクトル 93.92 M query/s、バッチ 112.53 M query/s
+- `Ribbon` 8 ビットヒット：スカラー 26.56 M query/s、ベクトル 175.78 M query/s、バッチ 247.82 M query/s
+- `Ribbon` 8 ビットミス：スカラー 26.70 M query/s、ベクトル 175.50 M query/s、バッチ 253.93 M query/s
+- `Bf8` バッチプローブ：ヒット 1046.87 M query/s、ミス 982.24 M query/s
+
 「プレハッシュ」は入力が既に `ihash::hash64` の `u64` であることを示し、フィルターは seed によるビット回転を 1 回行うだけで、完全なハッシュを計算しない。`xorf`・`xorfilter-rs` と比較するときはこの行を参照；3 者ともフィルター本体のみを測定。「ihash key」は各キーのハッシュコストを含み、生キーバイトからフィルターに入るまでのエンドツーエンド所要時間を表す。
 
 クエリ経路では各キーごとにフィンガープリント読み取り 3 回、XOR 3 回、比較 1 回の固定処理で、分岐なし。4 路バッチクエリは 12 回の読み取りをインターリーブし、小さいパーティションが L1 に収まる場合、逐次クエリより約 10% 高速。
@@ -91,6 +103,7 @@ fn main() -> Result<(), xor_filter::Error> {
 - `Bf8::from_sorted_hashes(&hashes)`：厳密に昇順であることを要求し、ソートとコピーを省略。SST 構築段階で既に順序付け済みのハッシュ向け。
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`：呼び出し側が保持するディスクリプタとフィンガープリントから owned フィルターを再構築。呼び出し側は事前に外層の crc32 と長さを検証すること。
 - `Scratch::with_capacity(key_n)` で再利用可能なスクラッチを予約。`from_keys_with`・`try_from_hashes_with`・`from_sorted_hashes_with` は同一スクラッチを再利用し、各パーティションでの peeling 配列の繰り返しアロケーションを回避。スクラッチはシリアライズ対象外。純構築配列は約 26 B/key、ハッシュバッファ込みで約 34 B/key。
+- `FastLocalBloomBuilder::with_key_count(key_cnt)`（または `with_key_count_and_bits`）：ストリーミング単一パス構築向けの 64 バイトアライメントのブロック式ブルームフィルタービルダー；`push_hash` を呼び出すと直接ビットを設定し完全なハッシュ配列をキャッシュしない、`finish()` は空入力時に `None` を返す、`byte_len_for_keys` で割り当てバイト数を事前に見積もることが可能。
 
 ### クエリ
 
@@ -147,4 +160,4 @@ Binary Fuse の構築は極端な入力下で失敗し得るが、`Error::BuildF
 
 フィンガープリント内容の破損はレイアウト検証では検出できない。読み込み側は必ず外層 crc32 を先に検証してから `Ref::from_parts` を呼び出すこと；検証をスキップすると存在するキーが存在しないと誤判定する可能性がある。レイアウト不一致時は `Error::InvalidLayout` または `Error::LengthMismatch` を返す。
 
-実装は [libm](https://crates.io/crates/libm)、[thiserror](https://crates.io/crates/thiserror) と [ihash](https://crates.io/crates/ihash) に依存するが、いずれも `no_std` で使用可能。
+実装は [fearless_simd](https://crates.io/crates/fearless_simd)、[libm](https://crates.io/crates/libm)、[thiserror](https://crates.io/crates/thiserror)、[ihash](https://crates.io/crates/ihash) に依存しており、いずれも `no_std` で使用可能。`std` 機能を有効にすると、`FastLocalBloom`、`FastBloom`、`Ribbon` は `fearless_simd` を通じてクロスプラットフォームのベクトル高速化が自動的に有効になり、無効時はスカラー実装にフォールバックする。

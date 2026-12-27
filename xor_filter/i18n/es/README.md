@@ -30,6 +30,18 @@ Un millón de claves, 100 000 consultas, Apple M2 Max, compilación en modo rele
 
 <!-- BENCH:END -->
 
+### Comparación de la aceleración vectorial multiplataforma
+
+Prueba real en Apple M2 Max con `cargo +nightly bench -p xor_filter --bench simd` (262144 claves, 100000 consultas; los resultados de todas las rutas vectoriales y escalares son completamente idénticos):
+
+- `FastLocalBloom` acierto: escalar 197.35 M consultas/s, vectorial 368.69 M consultas/s, por lotes 405.07 M consultas/s
+- `FastLocalBloom` fallo: escalar 72.76 M consultas/s, vectorial 379.43 M consultas/s, por lotes 429.46 M consultas/s
+- `Ribbon` 7 bits acierto: escalar 22.09 M consultas/s, vectorial 93.79 M consultas/s, por lotes 110.89 M consultas/s
+- `Ribbon` 7 bits fallo: escalar 22.57 M consultas/s, vectorial 93.92 M consultas/s, por lotes 112.53 M consultas/s
+- `Ribbon` 8 bits acierto: escalar 26.56 M consultas/s, vectorial 175.78 M consultas/s, por lotes 247.82 M consultas/s
+- `Ribbon` 8 bits fallo: escalar 26.70 M consultas/s, vectorial 175.50 M consultas/s, por lotes 253.93 M consultas/s
+- `Bf8` detección por lotes: acierto 1046.87 M consultas/s, fallo 982.24 M consultas/s
+
 “Prehash” significa que la entrada ya es un `u64` de `ihash::hash64`; el filtro solo realiza una rotación de bits según seed y no vuelve a calcular el hash completo. Al compararlo con `xorf` y `xorfilter-rs`, hay que fijarse en esta fila: los tres solo miden el filtro en sí. “ihash key” incluye el coste de calcular el hash de cada clave y representa el tiempo total desde que los bytes de la clave original entran en el filtro.
 
 La ruta de consulta realiza siempre 3 lecturas de huellas, 3 operaciones XOR y una comparación por clave, sin ramificaciones. Las consultas por lotes de 4 vías intercalan las 12 lecturas; cuando las particiones pequeñas están en L1, son aproximadamente un 10% más rápidas que las consultas individuales.
@@ -91,6 +103,7 @@ Una misma clave debe utilizar la misma función hash al escribir y al consultar.
 - `Bf8::from_sorted_hashes(&hashes)`: exige un orden estrictamente creciente, evita ordenar y copiar, y resulta adecuado para hashes ya ordenados durante la fase de construcción del SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: reconstruye un filtro owned a partir del descriptor y las huellas propiedad del llamador. Este debe validar primero el crc32 y la longitud de la capa externa.
 - `Scratch::with_capacity(key_n)` reserva espacio de trabajo reutilizable. `from_keys_with`, `try_from_hashes_with` y `from_sorted_hashes_with` reutilizan el mismo espacio de trabajo y evitan asignar repetidamente las matrices de peeling para cada partición. El espacio de trabajo no se serializa; las matrices usadas solo para la construcción ocupan unos 26 B/key, o unos 34 B/key incluido el búfer de hashes.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (o `with_key_count_and_bits`): constructor de filtros de Bloom en bloques alineados a 64 bytes, orientado a construcciones de una sola pasada y en flujo; `push_hash` establece los bits directamente sin almacenar en caché el conjunto completo de hashes, y `finish()` devuelve `None` cuando no hay entradas. Se puede usar `byte_len_for_keys` para estimar por adelantado los bytes que se asignarán.
 
 ### Consulta
 
@@ -147,4 +160,4 @@ La construcción de Binary Fuse puede fallar con entradas extremas y devuelve `E
 
 La validación del diseño no permite detectar daños en el contenido de las huellas. El lado de lectura debe validar primero el crc32 externo y después llamar a `Ref::from_parts`; omitir la validación puede hacer que claves existentes se clasifiquen erróneamente como inexistentes. Un diseño incoherente devuelve `Error::InvalidLayout` o `Error::LengthMismatch`.
 
-La implementación depende de [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) e [ihash](https://crates.io/crates/ihash), todas aptas para `no_std`.
+La implementación depende de [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) e [ihash](https://crates.io/crates/ihash), todos compatibles con `no_std`. Cuando se activa la característica `std`, `FastLocalBloom`, `FastBloom` y `Ribbon` habilitan automáticamente la aceleración vectorial multiplataforma mediante `fearless_simd`; si no se activa, vuelven a la implementación escalar.

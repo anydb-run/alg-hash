@@ -30,6 +30,18 @@ Nu depinde de `std`, folosește doar `alloc`. Filtrul nu este autodescriptiv: de
 
 <!-- BENCH:END -->
 
+### Comparație a accelerării vectoriale multiplatformă
+
+Testare efectivă pe Apple M2 Max cu `cargo +nightly bench -p xor_filter --bench simd` (262144 de chei, 100.000 de interogări; rezultatele pentru toate căile vectoriale și scalare sunt complet identice):
+
+- `FastLocalBloom` — potrivire: scalar 197,35 M interogări/s, vectorial 368,69 M interogări/s, în lot 405,07 M interogări/s
+- `FastLocalBloom` — nepotrivire: scalar 72,76 M interogări/s, vectorial 379,43 M interogări/s, în lot 429,46 M interogări/s
+- `Ribbon` — potrivire pe 7 biți: scalar 22,09 M interogări/s, vectorial 93,79 M interogări/s, în lot 110,89 M interogări/s
+- `Ribbon` — nepotrivire pe 7 biți: scalar 22,57 M interogări/s, vectorial 93,92 M interogări/s, în lot 112,53 M interogări/s
+- `Ribbon` — potrivire pe 8 biți: scalar 26,56 M interogări/s, vectorial 175,78 M interogări/s, în lot 247,82 M interogări/s
+- `Ribbon` — nepotrivire pe 8 biți: scalar 26,70 M interogări/s, vectorial 175,50 M interogări/s, în lot 253,93 M interogări/s
+- `Bf8` — detecție în lot: potrivire 1046,87 M interogări/s, nepotrivire 982,24 M interogări/s
+
 „Pre-hash” înseamnă că intrarea este deja `u64` din `ihash::hash64`, iar filtrul efectuează doar o rotație de biți în funcție de seed, fără a mai calcula hash-ul complet. La comparația cu `xorf` și `xorfilter-rs`, se folosește acest rând; toate trei măsoară doar filtrul în sine. „ihash key” include costul de hash pentru fiecare cheie și reprezintă timpul end-to-end de la octeții cheii brute până la intrarea în filtru.
 
 Calea de interogare efectuează pentru fiecare cheie exact 3 citiri de amprente, 3 operații XOR și o comparație, fără ramificări. Interogarea în lot pe 4 căi intercalează cele 12 citiri, iar pentru partiții mici aflate în L1 este cu aproximativ 10% mai rapidă decât interogarea pe rând.
@@ -91,6 +103,7 @@ Aceeași cheie trebuie să folosească aceeași funcție de hash la scriere și 
 - `Bf8::from_sorted_hashes(&hashes)`: cere o ordine strict crescătoare, evită sortarea și copierea; potrivit pentru hash-urile deja ordonate în etapa de construire SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: reconstruiește un filtru owned din descriptorul și amprentele deținute de apelant. Apelantul trebuie să valideze mai întâi crc32-ul exterior și lungimea.
 - `Scratch::with_capacity(key_n)` rezervă un spațiu scratch reutilizabil. `from_keys_with`, `try_from_hashes_with` și `from_sorted_hashes_with` reutilizează același scratch, evitând realocarea array-ului peeling pentru fiecare partiție. Spațiul scratch nu este serializat; array-urile pure de construire ocupă aproximativ 26 B/key, iar cu bufferul de hash aproximativ 34 B/key.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (sau `with_key_count_and_bits`): constructor de filtre Bloom pe blocuri, aliniate la 64 de octeți, destinat construirii într-o singură trecere, în mod streaming; apelarea lui `push_hash` setează direct biții fără a stoca în cache tabloul complet de hash-uri, iar `finish()` returnează `None` dacă intrarea este goală; `byte_len_for_keys` poate fi folosit pentru a estima în prealabil numărul de octeți de alocat.
 
 ### Interogare
 
@@ -147,4 +160,4 @@ Construirea Binary Fuse poate eșua la intrări extreme, returnând `Error::Buil
 
 Coruperea conținutului amprentelor nu poate fi detectată prin validarea layout-ului. Partea de citire trebuie să valideze mai întâi crc32-ul exterior, apoi să apeleze `Ref::from_parts`; omiterea validării poate face ca o cheie existentă să fie considerată inexistentă. Un layout inconsistent returnează `Error::InvalidLayout` sau `Error::LengthMismatch`.
 
-Implementarea depinde de [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) și [ihash](https://crates.io/crates/ihash), toate utilizabile cu `no_std`.
+Implementarea depinde de [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) și [ihash](https://crates.io/crates/ihash), toate fiind utilizabile în `no_std`. Când este activată funcționalitatea `std`, `FastLocalBloom`, `FastBloom` și `Ribbon` activează automat accelerarea vectorială multiplatformă prin `fearless_simd`; în caz contrar, revin la implementarea scalară.

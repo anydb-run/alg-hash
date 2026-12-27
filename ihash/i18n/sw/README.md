@@ -11,13 +11,13 @@ Hashi za matumizi ya jumla zisizo za kriptografia mara nyingi hukumbana na aina 
 
 `ihash` hutoa muhtasari wa biti 32 / 64 / 128 / 256 unaoendana na kiambishi awali, mtiririko wa ufunguo wa urefu wowote, na hali ya jedwali la hashi la baiti 8.
 
-Matokeo ni sawa biti kwa biti kati ya `x86_64`, `x86`, `aarch64`, hifadhi ya ndani ya scalar T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) na vekta za programu za CPU tupu ([fearless_simd](https://docs.rs/fearless_simd)), na inaauni `#![no_std]` pamoja na usafirishaji wa C ABI.
+Matokeo yanalingana bit kwa bit kati ya `x86_64`, `x86`, `aarch64`, akiba ya T-table ya skala iliyojengwa ndani ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) na vekta za programu za CPU safi ([fearless_simd](https://docs.rs/fearless_simd)), na huunga mkono `#![no_std]` pamoja na uaguzi wa C ABI.
 
 ${ ./bench/overview.md }
 
 ## Matumizi
 
-Msimbo kamili wa mfano angalia [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); amri ya kuendesha:
+Msimbo kamili wa mfano unapatikana katika [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), amri ya uendeshaji:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Kwa nini inahitaji kuwashwa?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; inapowasha `std` hutekeleza `std::io::Read`
 - `IHasher`: `new()`, `finish_u128()`, inatekeleza `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (chini ya `std` ni mbegu huru nasibu kwa kila thread, chini ya `no_std` hurudi kwenye mbegu `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (hutolewa `std` ikiwashwa, inaauni `new()` na `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (wakati `std` imewashwa, hutoa kulingana na `hashbrown`, huunga mkono `new()` pamoja na `with_capacity(cap)`)
 
 ### Moduli ya mbegu iliyo wazi
 
@@ -127,7 +127,7 @@ Unapopitisha mbegu isiyobadilika ya `u64`, ita kitendaji husika chini ya `ihash:
 ### Hifadhi ya programu-tupu na kiolesura cha C
 
 - `ihash::cpu` (inahitaji kipengele `cpu`): huakisi vitendaji vyote vya moduli ya mzizi, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (inahitaji `std`, hushirikiana na `HashMapExt` / `HashSetExt` za moduli ya mzizi) na moduli ndogo `cpu::seed`, na hutoa viingilio `*_with_level`, `with_level`, na `from_root_with_level` vinavyobainisha `fearless_simd::Level` kwa vitendaji huru, `Stream`, `IHasher`, `IBuildHasher`, na ujenzi wa seti zenye mbegu.
-- `ihash::c` (inahitaji kipengele `c`): hutoa alama za C ABI zinazolingana na faili ya kichwa [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` na viingilio husika vya `*_seed`); unaweza kutekeleza `cargo rustc -p ihash --release --features c --crate-type staticlib` kujenga maktaba tuli.
+- `ihash::c` (inahitaji tabaka `c`): huagiza alama za C ABI zinazolingana na faili ya kichwa [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` pamoja na viingilio vinavyolingana vya `*_seed`), unaweza kutekeleza `cargo rustc -p ihash --release --features c --crate-type staticlib` kujenga kituo cha kimiminika.
 
 ## Swichi za vipengele
 
@@ -247,12 +247,12 @@ Nusu ya juu ya biti 256 `hi` huwashwa kadri inavyohitajika na generiki ya kiamba
 
 - Muunganisho wa AES wa maana mbili: wakati wa ujenzi, `AesMode` hutofautisha mpangilio wa muunganisho wa XOR kati ya `PreXor` (`aarch64` muunganisho asilia wa macro `aese + aesmc` na scalar T-table) na `PostXor` (`x86` / `x86_64` asilia `aesenc` / `aesenclast`), na mzunguko moto hauleti maagizo ya ziada ya XOR.
 - Uingizaji wa moja kwa moja wa kistatik na ugawaji wa wakati wa utekelezaji: chini ya `std`, hupangwa kadri inavyohitajika hadi `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` au scalar T-table; `x86` / `x86_64` wakati wa ujenzi zikiwashwa `+aes,+sse2`, `0..=128 B` huunganishwa moja kwa moja, na `> 128 B` bado husasishwa kiotomatiki hadi mandhari pana zaidi kulingana na ugunduzi wa wakati wa utekelezaji.
-- Vekta za programu tupu ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` huchora kwenye T-table ya kimwanga yenye mlinganyo wa baite 64 ya 4×1 KiB ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` huchora kwenye vipande vya mstari wa njia 4 / 8, `> 2048 B` inasonga vipande 4 vya hali ya baite 64 kwa mzunguko wa eneo linalosababishwa na jozi za mstari 32 kwa kila kundi ili kushambulia njia 16 za hali ili kuondoa mtakabuko wa rejista; `>= 64 B` matokeo ya mtiririko huchora kwenye mizunguko 3 ya SIMD CTR kwa sehemu 4 za pamoja; inategemea [fearless_simd](https://docs.rs/fearless_simd) kwa kugawanywa kwa kupanga kwa sharti, kioo cha nyuma cha utafuti wa vigezo pana (NEON `TBL4`, AVX-512, WASM) huchora kwenye S-box kamili, AVX2 / SSE4.2 huchora kwenye utafuti wa mpanga wa ukingo wa kufanana `GF((2^4)^2)`, ikiwa hakuna unyanyasaji wa vigezo vya vifaa, hurejea kwenye T-table ya kimwanga, matokeo ni sawa kwa kila bit.
+- Vekta za programu safi ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` hutumia T-table ya skala ya 4×1 KiB iliyosawazishwa kwa 64 baiti ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` hutumia vipande vya mikanda ya njia 4 / 8, `> 2048 B` kwa kila kundi la 32 hutumia mikanda miwili na kuzungusha visheli vya hali 4 za 64B mahali pao ili kusukuma hali za njia 16 na kuondoa msifuko wa kumbukumbu; `>= 64 B` matokeo ya mtiririko hutumia SIMD CTR ya viungo 4 kwa siku 3 kwa pamoja; ikizingatia [fearless_simd](https://docs.rs/fearless_simd), usambazaji wa mkutano wa sharti sifuri wa jukwaa, sehemu ya nyuma ya utafutaji wa jedwali la baiti pana (NEON `TBL4`, AVX-512, WASM) hutumia S-box ya jedwali lote, AVX2 / SSE4.2 hutumia utafutaji wa jedwali la minyororo ya kikoa kilichounganishwa cha `GF((2^4)^2)`, ukikosekana mabadilisho ya baiti ya vifaa hurudi kiotomatiki kwenye T-table ya skala, matokeo yanalingana bit kwa bit.
 
 ### Hali ya jedwali la hashi na utengano wa mbegu
 
 `IHasher` hukandamiza hali ya mtiririko kuwa `u64` moja ya baiti 8: uandikaji wa nambari kamili za urefu maalum na vipande vya `0..=64 B` hupitia njia ya haraka ya kuzidisha kwa kukunjwa ya 64×64->128, uandikaji wa vipande vya `> 64 B` hurudi kwenye njia kuu ya AES ya biti 64 (matokeo ya biti 128 `finish_u128` hufanya kuzidisha kwa kukunjwa mara moja zaidi kwenye hali ili kuzalisha biti 64 za juu).
 
-`std` ikiwashwa, `IBuildHasher::default()` hufanya hatua ya uwiano wa dhahabu bila kufuli kutoka kwenye nafasi ya mbegu iliyoanzishwa na `RandomState` ya ndani ya thread na kwa kukunjwa hutolewa mbegu huru kwa kila jedwali, huku ikidumisha ukubwa wa hali wa baiti 8 na wakati huo huo ikizuia mafuriko ya hashi kuvuka funguo/majedwali (jaribio la ulinganisho lipo katika [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Wakati `std` imewashwa, `IBuildHasher::default()` hutekeleza hatua ya uwiano wa dhahabu isiyo na kufulia kutoka kwenye nafasi ya mbegu iliyotengenezwa na `RandomState` ya utando, kisha hupanga na kutengeneza mbegu tofauti kwa kila jedwali, huku ikidumisha ukubwa wa hali wa 8 baiti na kuzuia mafuriko ya hashing kati ya ufunguo / kati ya majedwali (kwa jaribio la ulinganisho, tazama [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

@@ -11,13 +11,13 @@ AES раунд функциясенә нигезләнгән кросс-плат
 
 `ihash` 32 / 64 / 128 / 256 битлы префикс буенча туры килүче дайджест, теләсә нинди озынлыктагы агымлы ачкыч агымы һәм 8 байтлы хеш-таблица халәтен тәкъдим итә.
 
-Чыгыш `x86_64`, `x86`, `aarch64`, эчке скаляр T-table резервы ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) һәм саф CPU программа векторлары ([fearless_simd](https://docs.rs/fearless_simd)) арасында бит-бит тигез; `#![no_std]` һәм C ABI экспортын тәэмин итә.
+`x86_64`, `x86`, `aarch64` архитектураларында, эчке скаляр T-table резервы ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) һәм саф CPU программалы векторлар ([fearless_simd](https://docs.rs/fearless_simd)) арасында нәтиҗәләр битләп тигез; `#![no_std]` һәм C ABI экспорты хуплана.
 
 ${ ./bench/overview.md }
 
 ## Куллану
 
-Тулы мисал кодлары [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) та табыла, башкару боерыгы:
+Тулы мисал коды [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) файлында бирелгән, эшләтү командасы:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, `std` кушылганда `std::io::Read` не гамәлгә ашыра
 - `IHasher`: `new()`, `finish_u128()`, `core::hash::Hasher` реализацияләнә
 - `IBuildHasher`: `new()`, `default()` (`std` астында һәр поток өчен очраклы бәйсез орлык, `no_std` астында `0` орлыгына кайта)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (`std` кушылганда тәкъдим ителә, `new()` һәм `with_capacity(cap)` тәэмин итә)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (`std` кабызылганда `hashbrown` нигезендә тәкъдим ителә, `new()` һәм `with_capacity(cap)` хуплана)
 
 ### Ачык орлыклы модуль
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### Саф программа резервы һәм C интерфейсы
 
 - `ihash::cpu` (`cpu` үзлеге кирәк): тамыр модульнең барлык функцияләрен, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (`std` кирәк, тамыр модульнең `HashMapExt` / `HashSetExt` уртак кулланыла) һәм `cpu::seed` ярдәмче модулен чагылдыра; ирекле функцияләр, `Stream`, `IHasher`, `IBuildHasher` һәм орлыклы җыелма конструкторлары өчен `fearless_simd::Level` күрсәтелгән `*_with_level`, `with_level` һәм `from_root_with_level` керү нокталарын тәкъдим итә.
-- `ihash::c` (`c` үзлеге кирәк): [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) баш файлына туры килгән C ABI символларын экспортлый (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` һәм тиешле `*_seed` керү нокталары); `cargo rustc -p ihash --release --features c --crate-type staticlib` башкарып статик китапханә төзергә мөмкин.
+- `ihash::c` (`c` үзенчәлеге кирәк): [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) башкару файлы белән туры килгән C ABI символларын экспортирлый (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` һәм аларга тиң `*_seed` кереш нокталары); статик китап төзү өчен `cargo rustc -p ihash --release --features c --crate-type staticlib` командасын эшләтү мөмкин.
 
 ## Мөмкинлекләр күчергечләре
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - Ике мәгънәле AES кушылуы: компиляция вакытында `AesMode` аша `PreXor` (`aarch64`ның үз `aese + aesmc` макро-кушылуы һәм скаляр T-table) белән `PostXor` (`x86` / `x86_64`ның үз `aesenc` / `aesenclast`) XOR-кушылу тәртибен аера; кайнар циклга өстәмә XOR инструкциясе кертелми.
 - Статик инлайн һәм эш вакытында диспетчерлау: `std` астында ихтыяҗ буенча `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` яки скаляр T-table'ка диспетчерлана; `x86` / `x86_64` компиляция вакытында `+aes,+sse2` кушылганда `0..=128 B` турыдан-туры инлайнлана, `> 128 B` әле дә эш вакытындагы тикшерү буенча киңрәк бэкендга автоматик рәвештә күтәрелә.
-- Чиста программалык вектор ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` 64 бит тигезләнгән 4×1 KiB скаляр T-таблицасы аша бара ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` 4 / 8 юллы полосалы бүленү аша бара; `> 2048 B` — һәр җыелмада 32 парлы ике полосалы 4 җыелма 64B халәт кисеген урынында әйләндереп 16 юллы халәтне алга этәргәнчә регистр ашучылыгын бетерә; `>= 64 B` агым чыгышы 4 блок параллель 3 әйләнә SIMD CTR аша бара; [fearless_simd](https://docs.rs/fearless_simd) нигезендә платформалар буенча шартлы компиляция бүлеүе юк, киң битле таблица аша чыгу (NEON `TBL4`, AVX-512, WASM) тулы таблица S-box аша бара, AVX2 / SSE4.2 `GF((2^4)^2)` катлаулы өлкә мәркәп формалы таблица аша бара, аппарат битле аралаштыру булмаганда автоматик рәвештә скаляр T-таблицасына кире кайтыла, нәтиҗә бит-бит буенча туры килә.
+- Саф программалы векторлар ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` өчен 64 байтка тигезләнгән 4×1 KiB скаляр T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) кулланыла; `129..=2048 B` өчен 4 / 8 юллы ленталы бүленеш; `> 2048 B` очрагында һәр партиянең 32 төркемендә ике ленталы 4 төркем 64B халәт кисәге җирендә әйләндерелеп, 16 юллы халәт алга этәрелә һәм регистрлар ташып чыгуы бетерелә; `>= 64 B` агымлы чыгарылышта 4 блок буенча параллель 3 раундлы SIMD CTR кулланыла; [fearless_simd](https://docs.rs/fearless_simd) нигезендә платформа шартларына карап нуль дәрәҗәдә бүленеш башкарыла: киң байтлы таблицадан эзләү аркалары (NEON `TBL4`, AVX-512, WASM) тулы таблицалы S-box куллана; AVX2 / SSE4.2 өчен `GF((2^4)^2)` кушма кырның пирамидалы таблицадан эзләве кулланыла; аппарат байтларын күчерү мөмкин булмаса, скаляр T-table-га автоматик кайтыла, нәтиҗәләр битләп тигез.
 
 ### Хеш-таблица халәте һәм орлыкларны изоляцияләү
 
 `IHasher` агымлы халәтне бер 8 байтлы `u64` итеп кыса: озынлыгы билгеле бөтен саннар һәм `0..=64 B` кисемтәләрен язу 64×64->128 битлы бөкләүле тапкырлау тиз юлыннан бара; `> 64 B` кисемтәләрен язу төп AES 64-битлы юлына кайта (128-битлы чыгыш `finish_u128` халәт өстендә тагын бер бөкләүле тапкырлау башкарып югары 64 битны ясый).
 
-`std` кушылганда `IBuildHasher::default()` потокка локаль `RandomState` белән инициализацияләнгән орлык слотыннан йозаксыз алтын пропорция адымын башкара һәм бөкләү юлы белән һәр таблица өчен аерым орлык чыгара; 8 байтлы халәт күләмен саклап, ачкычлар/таблицалар арасындагы хеш-ташкыннан саклый (чагыштырма тест: [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+`std` кабызылганда, `IBuildHasher::default()` уйындыкка югары `RandomState` белән башлангычка китерелгән орлык урыннарыннан бикатлы алтын нисбәтле адым ясый һәм һәр таблица өчен аерым орлыкны катлап чыгара; бу 8 байтлык халәт күләмен саклаган хәлдә ачкычлар һәм таблицалар арасындагы хэш-ташкыннардан саклый (салыштыру сынавы [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) файлында).
 
 ${ ./bench/detail.md }

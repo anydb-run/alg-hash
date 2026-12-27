@@ -11,13 +11,13 @@
 
 يوفر `ihash` ملخصات متسقة البادئة بعرض 32 / 64 / 128 / 256 بت، وتدفقًا ديناميكيًا للمفاتيح بأي طول، وحالة جدول تجزئة بحجم 8 بايت.
 
-المخرَج مطابق بيت-بِت عبر `x86_64` و`x86` و`aarch64` ونسخة الاحتياط المدمجة لجدول T السلمي ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ومتجهات CPU البرمجية الخالصة ([fearless_simd](https://docs.rs/fearless_simd))، مع دعم `#![no_std]` وتصدير C ABI.
+النتائج متطابقة بتًّا بين `x86_64` و`x86` و`aarch64` والنسخ الاحتياطيّة من جداول T العددية المدمجة ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ومتجهات البرمجيات الخالصة لوحدة المعالجة المركزية ([fearless_simd](https://docs.rs/fearless_simd))، مع دعم `#![no_std]` وتصدير واجهة C ABI.
 
 ${ ./bench/overview.md }
 
 ## الاستخدام
 
-راجع الكود الكامل للأمثلة في [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs)، أمر التشغيل:
+راجع الكود النموذجي الكامل في [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs)، وأمر التشغيل:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`، `Stream::from_root(root)`، `root()`، `position()`، `seek(pos)`، `fill(out)`، `xor_keystream(buf)`، يُنفَّذ `std::io::Read` عند تفعيل `std`
 - `IHasher`: `new()`، `finish_u128()`، تُنفّذ `core::hash::Hasher`
 - `IBuildHasher`: `new()`، `default()` (بذرة عشوائية مستقلة لكلّ خيط تحت `std`، وبذرة احتياط `0` تحت `no_std`)
-- `HashMap<K, V>`، `HashSet<T>`، `HashMapExt`، `HashSetExt` (تتوفر عند تفعيل `std`، وتدعم `new()` و`with_capacity(cap)`)
+- `HashMap<K, V>` و`HashSet<T>` و`Entry` و`OccupiedEntry` و`VacantEntry` و`HashMapExt` و`HashSetExt` (تُوفَّر عند تمكين `std` بالاعتماد على `hashbrown`، وتدعم `new()` و`with_capacity(cap)`)
 
 ### الوحدات ذات البذرة الصريحة
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### البديل البرمجي الخالص وواجهة C
 
 - `ihash::cpu` (تتطلّب الخاصية `cpu`): تُرهِب جميع دوال الوحدة الجذرية و`Stream` و`IHasher` و`IBuildHasher` و`HashMap` / `HashSet` (تتطلّب `std`، وتشارك `HashMapExt` / `HashSetExt` من الوحدة الجذرية) والوحية الفرعية `cpu::seed`، وتوفّر نقاط دخول `*_with_level` و`with_level` و`from_root_with_level` تحدد مستوى `fearless_simd::Level` للدوال الحرة و`Stream` و`IHasher` و`IBuildHasher` والبناء المُبذَّر للمجموعات.
-- `ihash::c` (تتطلّب الخاصية `c`): تُصدّر رموز C ABI مطابقة لرأس الملف [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`، `ihash_hash64`، `ihash_hash128`، `ihash_hash128_out`، `ihash_hash256`، `ihash_hash_xof`، `ihash_xor_stream` ونقاط `*_seed` المقابلة)، ويمكن بناء مكتبة ثابتة عبر `cargo rustc -p ihash --release --features c --crate-type staticlib`.
+- `ihash::c` (يتطلب الميزة `c`): يصدّر رموز C ABI متوافقة مع ملف الترويسة [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32` و`ihash_hash64` و`ihash_hash128` و`ihash_hash128_out` و`ihash_hash256` و`ihash_hash_xof` و`ihash_xor_stream` بالإضافة إلى نقاط الدخول المقابلة `*_seed`)؛ يمكن بناء مكتبة ثابتة عبر تنفيذ `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## مفاتيح الميزات
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - دمج AES مزدوج الدلالة: يميّز `AesMode` وقت التجميع بين `PreXor` (دمج كاسل `aese + aesmc` أصلي على `aarch64` وجدول T السلمي) و`PostXor` (دمج `aesenc` / `aesenclast` أصلي على `x86` / `x86_64`)، دون تعليمات XOR إضافية في الحلقة الساخنة.
 - تضمين ثابت وتوجيه وقت التشغيل: تحت `std` يُوجَّه حسب الحاجة إلى `AVX-512F + VAES` أو `AVX2 + VAES` أو `AVX + AES` أو `SSE2 + AES` أو `ARMv8 AES + NEON` أو جدول T السلمي؛ وعند تفعيل `+aes,+sse2` وقت التجميع على `x86` / `x86_64`، يُضمَّن `0..=128 B` مباشرةً، بينما `> 128 B` ما يزال يترقّى تلقائياً وفق الاستكشاف وقت التشغيل إلى واجهات أوسع.
-- المسار البرمجي البحت للمتجهات ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): يستخدم `<= 128 B` جدول T القياسي 4×1 KiB بمحاذاة 64 بايت ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); ويستخدم `129..=2048 B` التقطيع الشريطي 4 / 8 خطوط، ويُجري `> 2048 B` دورةً موضعيةً عبر شريحة من 4 مجموعات من حالة 64B لكل دفعة من 32 مجموعة من الشرائط المزدوجة لدفع حالة 16 خط وتجنب تجاوز السجلات؛ ويُخرِج `>= 64 B` تدفقياً عبر 3 جولات من SIMD CTR على 4 كتل متوازية؛ وبناءً على التوجيه بالتركيب الشرطي دون اعتماد على المنصة [fearless_simd](https://docs.rs/fearless_simd)، تستخدم خلفيات جدول البحث ذات البايت العريض (NEON `TBL4`، AVX-512، WASM) جدول S-box الكامل، وتستخدم AVX2 / SSE4.2 جدول البحث الطبقي للحلقة المركبة `GF((2^4)^2)`، وعند عدم توفر خلط البايت بالعتاد، يعود تلقائياً إلى جدول T القياسي مع نتائج متطابقة بتًا ببت.
+- متجهات البرمجيات الخالصة ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): عند `<= 128 B` تُستخدَم جداول T العددية المصطفة على 64 بايت بحجم 4×1 KiB ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs))؛ وعند `129..=2048 B` تُستخدَم تقسيمات شريطية ذات 4 أو 8 مسارات، وعند `> 2048 B` تُدار كل دفعة على 32 مجموعة مزدوجة الشرائط لتدوير 4 مجموعات من حالات 64B محليًا عبر 16 مسارًا لتفادي فيض السجلات؛ وعند `>= 64 B` يُنفَّذ الإخراج التدفقي عبر 4 كتل متوازية و3 جولات من SIMD CTR. يعتمد التوزيع على [fearless_simd](https://docs.rs/fearless_simd) مع تجميع مشروط خالٍ من المنصات: تستخدم الواجهات الخلفية للبحث بالبايتات العريضة (NEON `TBL4` وAVX-512 وWASM) جداول S كاملة، بينما تستخدم AVX2 / SSE4.2 جداول هرمية للمجال المركّب `GF((2^4)^2)`، وعند غياب خلط البايتات عتاديًا تُستعاد تلقائيًا جداول T العددية، مع ضمان تطابق النتائج بتًّا.
 
 ### حالة جدول التجزئة وعزل البذور
 
 يضغط `IHasher` حالة التدفّق في `u64` واحد (8 بايتات): الكتابة بأعداد ثابتة الطول وشرائح `0..=64 B` تستعمل مساراً سريعاً للضرب المطويّ 64×64→128 بت، وشرائح `> 64 B` تعود إلى المسار الرئيسي AES بـ 64 بت (مخرَج 128 بت `finish_u128` يُنفّذ ضرباً مطويّاً إضافياً على الحالة لإنتاج 64 بتاً علويّاً).
 
-عند تفعيل `std`، تُنفّذ `IBuildHasher::default()` خطوة نسبة ذهبية بدون قفل من خانة البذرة المُهيَّأة من `RandomState` محلي الخيط، وتُشتقّ بذرة مستقلة لكلّ جدول عبر الطيّ، مع الحفاظ على حجم حالة 8 بايتات في مقاومة فيضانات التجزئة العابرة للمفاتيح/الجداول (اختبار مقارنة في [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+عند تمكين `std`، تنفّذ `IBuildHasher::default()` خطوةً ذهبيةً عديمة القفل من خانات البذور المهيّأة عبر `RandomState` المحلية على كل خيط، ثم تطويها لاستنبات بذور مستقلة لكل جدول، مع الحفاظ على حجم حالة قدره 8 بايتات ومقاومة فيض التجزئة عبر المفاتيح والجداول (للاطلاع على الاختبار المقارن، راجع [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

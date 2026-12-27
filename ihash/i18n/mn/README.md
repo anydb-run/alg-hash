@@ -11,13 +11,13 @@ AES ренийн функцийг суурьласан платформ хоор
 
 `ihash` нь 32 / 64 / 128 / 256 битийн угтворт нийцсэн хураангуй, дурын урттай урсгал түлхүүрийн урсгал болон 8 байт хэмжээний хэш хүснэгтийн төлөвийг хангадаг.
 
-Гаралт нь `x86_64`, `x86`, `aarch64`, суурьшсан скаляр T-table нөөц зам ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) болон цэвэр CPU программ хангамжийн вектор ([fearless_simd](https://docs.rs/fearless_simd)) хооронд бит тус бүрээр тэнцүү бөгөөд `#![no_std]` болон C ABI экспортыг дэмждэг.
+Үр дүн нь `x86_64`, `x86`, `aarch64`, дотоох скаляр T-table нөөц ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) болон цэвэр CPU программ вектор ([fearless_simd](https://docs.rs/fearless_simd)) хооронд битээр ижил бөгөөд `#![no_std]` болон C ABI экспортыг дэмждэг.
 
 ${ ./bench/overview.md }
 
 ## Хэрэглээ
 
-Бүтэн жишээ код [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs)-д байна, ажиллуулах команда:
+Бүрэн жишээ кодыг [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) -д харна уу. Гүйцэтгэх команд:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, `std` асаасан үед `std::io::Read` биелүүлнэ
 - `IHasher`: `new()`, `finish_u128()`, `core::hash::Hasher`-ийг гүйцэтгэнэ
 - `IBuildHasher`: `new()`, `default()` (`std` үед сүлжээ (тред) тус бүр санамсаргүй бие даасан үртэй, `no_std` үед үр `0` руу уухана)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (`std` идэвхжүүлсэн үед хангагдана, `new()` болон `with_capacity(cap)`-ийг дэмждэг)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (`std` идэвхжүүлэхэд `hashbrown` дээр суурилж үүсгэнэ, `new()` болон `with_capacity(cap)`-ыг дэмждэг)
 
 ### Тодорхой seed бүхий модуль
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### Цэвэр программ хангамжийн fallback, C интерфейс
 
 - `ihash::cpu` (`cpu` онцлог шаардана): үндсэн модулийн бүх функцийн хуулбар болох `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (`std` шаардана, үндсэн модулийн `HashMapExt` / `HashSetExt`-ийг хамтран ашиглана) болон `cpu::seed` дэд модулийг агуулж, чөлөөт функциуд, `Stream`, `IHasher`, `IBuildHasher` болон үртэй цуглуулгын угсралтад `fearless_simd::Level` тодорхойлсон `*_with_level`, `with_level` болон `from_root_with_level` оролтын цэгүүдийг хангадаг.
-- `ihash::c` (`c` онцлог шаардана): толгой файл [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h)-тай нийцсэн C ABI тэмдэгтүүдийг (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` болон харгалзах `*_seed` оролтууд) экспортолдог бөгөөд статик библиотекийг `cargo rustc -p ihash --release --features c --crate-type staticlib` ажиллуулж угсарч болно.
+- `ihash::c` (`c` онцлог шаардлагатай): [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) гарын авлагатай нийцсэн C ABI тэмдэгтүүдийг экспортлоно (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` болон тэдгээрт харгалзах `*_seed` оролтын цэгүүд); `cargo rustc -p ihash --release --features c --crate-type staticlib` гүйцэтгэж статик санг бүтээж болно.
 
 ## Онцлогийн (feature) шилжүүлэгч
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - Хоёр утгатай AES нэгтгэл: багасгах цагийн `AesMode`-ээр `PreXor` (`aarch64`-ийн натив `aese + aesmc` макро нэгтгэл болон скаляр T-table) болон `PostXor` (`x86` / `x86_64`-ийн натив `aesenc` / `aesenclast`)-ийн XOR нэгтгэх дарааллыг ялгаж, идэвхтэй давталтад нэмэлт XOR заавар оруулдаггүй.
 - Статик дотор (инлайн) болон ажиллах цагийн тархалт: `std` үед хэрэгцээнд үндэслэн `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` эсвэл скаляр T-table руу тараана; `x86` / `x86_64` багасгах цагийн `+aes,+sse2` асаалттай үед `0..=128 B` шууд дотор хийгдэж, `> 128 B` нь ажиллах цагийн илрүүлэлтээр илүү өргөн ард тал руу автоматаар шинэчлэгдсэн хэвээр.
-- Цэвэр программ хангамжийн вектор ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` үед 64 байтын нийлбэртэй 4×1 KiB скаляр T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ашиглана; `129..=2048 B` үед 4 / 8 сувгийн зурвас хэсгэлт ашиглана; `> 2048 B` үед багц бүр 32 хос зурвас болгон 4 багцын 64B төлөвийн хэсгийг газар дээр нь эргүүлэн шилжүүлж, 16 сувгийн төлөвийг ахиулж регистрийн хэт ачааллыг арилгана; `>= 64 B` урсгал гаралт нь 4 блокийн параллель 3 ээлжийн SIMD CTR ашиглана; [fearless_simd](https://docs.rs/fearless_simd)-д суурилсан, платформоос үл хамаарах нөхцөлтэй компиляцийн хуваарилалт ашиглан өргөн битийн хуудас хайлтын backend (NEON `TBL4`, AVX-512, WASM) бүтэн хуудасны S-box ашиглана; AVX2 / SSE4.2 нь `GF((2^4)^2)` нийлмэл талбайн цамхаг хуудас хайлт ашиглана; аппарат хангамжийн битийн солилцоо байхгүй бол автоматаар скаляр T-table руу буцна, үр дүн нь битээрээ давхцана.
+- Цэвэр программ вектор ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` нь 64 байтын нийцэлтэй 4×1 KiB скаляр T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ашиглана; `129..=2048 B` нь 4/8 замаар зурвас хуваах, `> 2048 B` нь дэд сав бүрд 32 хос зурвас, 4 багцын 64B төлөвийн хэсгийг газар дээр нь эргүүлэн 16 замаар төлөвийг урагшуулж регистрийн хэт ачааллыг арилгана; `>= 64 B` урсгал гаралт нь 4 блокийг зэрэгцүүлэн 3 удаагийн SIMD CTR ашиглана; [fearless_simd](https://docs.rs/fearless_simd) дээр суурилж платформоос үл хамааран нөхцөлтэйгээр хуваарилна: өргөн байтын хуудас хайх ар тал (NEON `TBL4`, AVX-512, WASM) бүтэн хуудас S-box ашиглана; AVX2 / SSE4.2 нь `GF((2^4)^2)` нийлмэл талын шаталсан хуудас хайхыг ашиглана; тоног төхөөрөмжийн байт солих боломжгүй бол скаляр T-table руу автоматаар буцна, үр дүн нь битээр ижил байна.
 
 ### Хэш хүснэгтийн төлөв ба үрийн тусгаарлалт
 
 `IHasher` нь урсгалын төлөвийг дан 8 байтын `u64` болон шахдаг: тогтмол урттай бүхэл тоо болон `0..=64 B` зүсмэлийн бичилт 64×64->128 битийн нутарч (хатгах) үржвэрийн хурдан замыг ашигладаг, `> 64 B` зүсмэлийн бичилт үндсэн AES 64 битийн зам руу уухадаг (128 битийн гаралт `finish_u128` нь төлөв дээр дахин нэг удаа нутарч үржвэр хийж дээд 64 битыг үүсгэдэг).
 
-`std` идэвхжүүлсэн үед `IBuildHasher::default()` нь сүлжээ (тред)-ийн локал `RandomState`-аар эхлүүлсэн үрийн сав (слот)-оос түгжээ (зам)-гүй алтан харьцааны алхамыг гүйцэтгэж, нутарч гаргаснаар хүснэгт тус бүрийн бие даасан үрийг үүсгэж, 8 байтын төлөвийн хэмжээг хадгалах зэрэгцээд түлхүүр дамжсан/хүснэгт дамжсан хэш-ийн үерийн довтолгоонд (hash flooding) эсэргүүцдэг (харьцуулах туршилтыг [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)-ээс үзнэ үү).
+`std` идэвхжүүлэхэд `IBuildHasher::default()` нь урсгалын хэсэгчилсэн `RandomState`-оос анхдагчлан бэлтгэсэн үржүүлэгчийн завсраас түгжээгүй алтан харьцааны алхмыг гүйцэтгэж, хуудас бүрд тусдаа үржүүлэгч гарган авна; ингэснээр 8 байтын төлөвийн хэмжээг хадгалахын зэрэгцээ түлхүүр болон хуудас хоорондын хэш шуургаас хамгаална (харьцуулалтын тестийг [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) -д харна уу).
 
 ${ ./bench/detail.md }

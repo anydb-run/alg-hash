@@ -11,13 +11,13 @@ Hashingul necriptografic general se confruntă adesea cu două tipuri de comprom
 
 `ihash` oferă digesturi cu prefix consistent pe 32 / 64 / 128 / 256 de biți, un flux de chei continuu de lungime arbitrară și o stare de tabel hash de 8 octeți.
 
-Ieșirea este identică bi-cu-bi între `x86_64`, `x86`, `aarch64`, fallback-ul scalar T-table încorporat ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) și vectorizarea software pe CPU pur ([fearless_simd](https://docs.rs/fearless_simd)), cu suport pentru `#![no_std]` și export C ABI.
+Outputul este bit cu bit egal între `x86_64`, `x86`, `aarch64`, mecanismul de rezervă T-table scalar integrat ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) și vectorii software puri pentru CPU ([fearless_simd](https://docs.rs/fearless_simd)); suportă `#![no_std]` și exportul ABI C.
 
 ${ ./bench/overview.md }
 
 ## Utilizare
 
-Codul complet de exemplu se găsește în [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), comanda de execuție:
+Codul exemplu complet se află în [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); comanda de rulare:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ De ce este necesară activarea?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; cu `std` activat implementează `std::io::Read`
 - `IHasher`: `new()`, `finish_u128()`, implementează `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (în `std`, sămânță aleatoare independentă per fir de execuție; în `no_std`, fallback la sămânța `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (furnizate când `std` este activat, suportă `new()` și `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (disponibile atunci când este activat `std`, bazate pe `hashbrown`, cu suport pentru `new()` și `with_capacity(cap)`)
 
 ### Modul cu sămânță explicită
 
@@ -127,7 +127,7 @@ Când se transmite o sămânță `u64` fixă, se apelează funcțiile corespunz�
 ### Fallback pur software și interfață C
 
 - `ihash::cpu` (necesită trăsătura `cpu`): oglindește toate funcțiile modulului rădăcină, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (necesită `std`, partajează `HashMapExt` / `HashSetExt` din modulul rădăcină) și submodulul `cpu::seed`, oferind intrări `*_with_level`, `with_level` și `from_root_with_level` care specifică `fearless_simd::Level` pentru funcțiile libere, `Stream`, `IHasher`, `IBuildHasher` și construcția cu sămânță a colecțiilor.
-- `ihash::c` (necesită trăsătura `c`): exportă simboluri C ABI identice cu fișierul de antet [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` și intrările corespunzătoare `*_seed`); se poate construi o bibliotecă statică cu `cargo rustc -p ihash --release --features c --crate-type staticlib`.
+- `ihash::c` (necesită caracteristica `c`): exportă simboluri ABI C compatibile cu fișierul de antet [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` și punctele de intrare corespunzătoare `*_seed`); se poate construi o bibliotecă statică executând `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Comutatoare de funcționalități
 
@@ -247,12 +247,12 @@ Semiquadrantul superior de 256 de bi `hi` se activează pe bază de necesitate p
 
 - Fuziune AES dual-sens: la compilare, `AesMode` distinge ordinea de fuziune prin XOR: `PreXor` (fuziune macro nativă `aese + aesmc` pe `aarch64` și T-table scalar) și `PostXor` (nativ `aesenc` / `aesenclast` pe `x86` / `x86_64`); bucla fierbinte nu introduce instrucțiuni XOR suplimentare.
 - Inline static și dispatch la runtime: cu `std`, se face dispatch la nevoie la `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` sau T-table scalar; pe `x86` / `x86_64` cu `+aes,+sse2` activate la compilare, `0..=128 B` se inline-ui direct, iar `> 128 B` se upgrade-uze automat la runtime la un backend mai larg.
-- Vectori pur software ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` utilizează tabele T scalare 4×1 KiB aliniate pe 64 de octeți ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` utilizează împărțire în benzi pe 4 / 8 căi, `> 2048 B` rotește în loc 4 felii de stare de 64 B în avans pe 16 căi de stare, pe loturi de 32 de perechi de benzi duble, pentru a elimina suprascrierea registrelor; `>= 64 B` ieșirea pe flux utilizează 3 runde SIMD CTR pe 4 blocuri în paralel; pe baza [fearless_simd](https://docs.rs/fearless_simd) cu zero compilare condiționată pe platformă, backend-urile de căutare prin tabele pe octeți largi (NEON `TBL4`, AVX-512, WASM) utilizează S-box pe tabele complete, AVX2 / SSE4.2 utilizează căutare prin tabele în structură de turn pe domeniu compus `GF((2^4)^2)`, iar în absența reordonării hardware a octeților se face automat recuțire la tabela T scalară, rezultatele fiind identice pe fiecare bit.
+- Vectori software puri ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): pentru `<= 128 B` se utilizează T-table-uri scalare de 4×1 KiB, aliniate la 64 de octeți ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); pentru `129..=2048 B` se utilizează divizarea în blocuri în benzi de 4/8 căi; pentru `> 2048 B`, fiecare lot de 32 de grupuri cu benzi duble rotește pe loc 16 stări, avansând prin 4 seturi de felii de stare de 64B pentru a elimina depășirea registrelor; pentru ieșirea în flux de `>= 64 B` se utilizează 4 blocuri paralele cu 3 runde SIMD CTR. Pe baza [fearless_simd](https://docs.rs/fearless_simd), distribuire condițională fără constrângeri de platformă: backend-urile de căutare în tabel pe octeți lărgi (NEON `TBL4`, AVX-512, WASM) utilizează S-box-uri complete; AVX2 / SSE4.2 utilizează căutări în tabel ierarhice pe corpuri compuse `GF((2^4)^2)`; în absența permuții hardware de octeți, se revine automat la T-table-uri scalare, iar rezultatele sunt identice bit cu bit.
 
 ### Stare tabel de hash și izolare a semințelor
 
 `IHasher` comprimă starea streaming într-un singur `u64` de 8 byte: scrierea întregurilor de lungime fixă și a fragmentelor `0..=64 B` folosește calea rapidă de înmulțire cu pliere 64×64→128 bi; scrierea fragmentelor `> 64 B` revine la calea principală AES pe 64 de bi (ieșirea de 128 de bi `finish_u128` aplică încă o înmulțire cu pliere stării pentru a genera cei 64 de bi superioari).
 
-Cu `std` activat, `IBuildHasher::default()` efectuează din slotul de sămânță inițializat din `RandomState` thread-local un pas fără blocare în proporție aurie și pliază pentru a deriva o sămânță independentă per tabel, combatând inundarea cu hash-uri inter-cheie / inter-tablă, păstrând în același timp volumul stării de 8 byte (testul de control: [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Când este activat `std`, `IBuildHasher::default()` execută un pas fără blocare pe baza proporției de aur din slotul de sămânță inițializat cu `RandomState` per-thread și derivă prin împăturire o sămânță independentă pentru fiecare tabel, menținând o dimensiune a stării de 8 octeți și contracarând inundațiile de hash-uri între chei și tabele (testul de control: [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

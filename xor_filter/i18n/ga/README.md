@@ -30,6 +30,18 @@ Ní bhaineann sé le `std`, níl ach `alloc` a theastaíonn. Ní dhéanann an sc
 
 <!-- BENCH:END -->
 
+### Comparáid ar luasghéarú veicteora ilardánach
+
+Rinneadh tástáil i bhfeidhm le `cargo +nightly bench -p xor_filter --bench simd` ar Apple M2 Max (262144 eochair, 100,000 fiosrú; bhí torthaí na mbealaí veicteora agus scálach go léir go hiomlán comhsheasmhach):
+
+- `FastLocalBloom` buaileadh: 197.35 M fiosrú/s scálach, 368.69 M fiosrú/s veicteor, 405.07 M fiosrú/s sraith
+- `FastLocalBloom` níor buaileadh: 72.76 M fiosrú/s scálach, 379.43 M fiosrú/s veicteor, 429.46 M fiosrú/s sraith
+- `Ribbon` 7 bith buaileadh: 22.09 M fiosrú/s scálach, 93.79 M fiosrú/s veicteor, 110.89 M fiosrú/s sraith
+- `Ribbon` 7 bith níor buaileadh: 22.57 M fiosrú/s scálach, 93.92 M fiosrú/s veicteor, 112.53 M fiosrú/s sraith
+- `Ribbon` 8 bith buaileadh: 26.56 M fiosrú/s scálach, 175.78 M fiosrú/s veicteor, 247.82 M fiosrú/s sraith
+- `Ribbon` 8 bith níor buaileadh: 26.70 M fiosrú/s scálach, 175.50 M fiosrú/s veicteor, 253.93 M fiosrú/s sraith
+- `Bf8` brath sraithe: 1046.87 M fiosrú/s agus buaileadh, 982.24 M fiosrú/s agus níor buaileadh
+
 Ciallaíonn "réamhhasáilte" go bhfuil an t-ionad mar `u64` ó `ihash::hash64` cheana; níl ach rothlú bit aonair de réir seed á dhéanamh ag an scagthóir, ní ríomhtar an hasáil iomlán arís. Nuair a bhraiteann tú le `xorf` agus `xorfilter-rs`, féach ar an sraith seo; ní thomhaistear ach an scagthóir féin i ngach ceann acu. Áirítear costas hasáil gach eochrach i "eochrach ihash", a léiríonn an t-ama ón mbiaite eochrach bhunaidh isteach sa scagthóir go deireach.
 
 Ag an mbóthar cúisigh, 3 léamh comhartha, 3 XOR, comparáid amháin in aghaidh an eochrach, gan críochú. Scaipimid 12 léamh go meascach i gcúiseach baitsil 4-bhealaigh; nuair atá roinn bheag i L1, bíonn sé ~10% níos tapúla ná cúiseach amháin in aghaidh an eochrach.
@@ -91,6 +103,7 @@ Caithfidh an chéad eochra chéanna an chéad fheidhm hasáil chéanna a úsáid
 - `Bf8::from_sorted_hashes(&hashes)`: Tá éiríocht ardaitheach de réir a chéanna teastaíonn, sábháiltear eagrú agus cóipeáil, oiriúnach do hasaí atá eagraithe cheana i gcéim tógála SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: Athfhorbairtear an scagthóir féinchoinníollaithe ón gcurtar agus na comharthaí a bhfuil an glaochaitheoir i seilbhe acu. Caithfidh an glaochaitheoir crc32 seachtrach agus an fhad a bheith seicinithe roimhe.
 - `Scratch::with_capacity(key_n)`: Cheadaíonn sé seomra atáirgthe a ghoin. Athúsáideann `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` an seomra céanna, ag seachaint an tairis peeling a rannadh arís ar aghaidh do gach roinn. Ní dhéantar an seomra a shlabhraíochtú; tairis tógála amháin ~26 B/echra, agus buafar hasáil ~34 B/echra.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (nó `with_key_count_and_bits`): tógálaí bláthfhiltre Bloom blocach, comhthreomhar le 64 bhiart, atá deartha le haghaidh tógála sruthaithe aon-turas; cuireann `push_hash` na bití le díreach gan an t-iarraimh iomlán a thaisceadh, agus nuair nach bhfuil aon ionchur ann, thugann `finish()` `None` ar ais; is féidir `byte_len_for_keys` a úsáid chun líon na mbiart a chaithfear a mheas roimh ré.
 
 ### Cúiseach
 
@@ -147,4 +160,4 @@ D'fhéadfadh tógáil Binary Fuse theip le h-foinsí éagsúla, filleadh `Error:
 
 Ní féidir milleáil ábhar comhartha a aithint le seiceáil leabhair. Caithfidh an taobh léite an crc32 seachtrach a sheiceáil ar dtús, ansin `Ref::from_parts` a ghlaoigh; má léitear seiceáil, d'fhéadfadh eochra atá ann a bheith mí-bhreathnaithe mar nach bhfuil ann. Filleadh `Error::InvalidLayout` nó `Error::LengthMismatch` ar neamhréiteacht leabhair。
 
-Baineann an socruithe le [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) agus [ihash](https://crates.io/crates/ihash), uile i gcumasc le `no_std`.
+Braitheann an cur chun feidhme ar [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) agus [ihash](https://crates.io/crates/ihash), agus is féidir iad go léir a úsáid in `no_std`. Nuair a chuirtear an saintréith `std` ar siúl, cuirtear luasghéarú veicteora ilardánach ar siúl go huathoibríoch ag `FastLocalBloom`, `FastBloom` agus `Ribbon` trí `fearless_simd`; mura gcuirtear ar siúl é, téitear ar ais chuig an gcur chun feidhme scálach.

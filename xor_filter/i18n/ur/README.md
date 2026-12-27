@@ -30,6 +30,18 @@
 
 <!-- BENCH:END -->
 
+### کراس پلیٹ فارم ویکٹر ایکسلیشن کا موازنہ
+
+Apple M2 Max پر `cargo +nightly bench -p xor_filter --bench simd` کے ذریعے عملی بنچ مارک کیا گیا (262144 کلیدیں، 100,000 تلاش، تمام ویکٹر اور اسکیلر راستوں کے نتائج مکمل طور پر مطابقت رکھتے ہیں):
+
+- `FastLocalBloom` میچ: اسکیلر 197.35 M query/s، ویکٹر 368.69 M query/s، بچ 405.07 M query/s
+- `FastLocalBloom` نو میچ: اسکیلر 72.76 M query/s، ویکٹر 379.43 M query/s، بچ 429.46 M query/s
+- `Ribbon` 7 بٹ میچ: اسکیلر 22.09 M query/s، ویکٹر 93.79 M query/s، بچ 110.89 M query/s
+- `Ribbon` 7 بٹ نو میچ: اسکیلر 22.57 M query/s، ویکٹر 93.92 M query/s، بچ 112.53 M query/s
+- `Ribbon` 8 بٹ میچ: اسکیلر 26.56 M query/s، ویکٹر 175.78 M query/s، بچ 247.82 M query/s
+- `Ribbon` 8 بٹ نو میچ: اسکیلر 26.70 M query/s، ویکٹر 175.50 M query/s، بچ 253.93 M query/s
+- `Bf8` بچ پروف: میچ 1046.87 M query/s، نو میچ 982.24 M query/s
+
 "pre-hash" سے مراد یہ ہے کہ input پہلے سے `ihash::hash64` کی `u64` ہے، فلٹر صرف seed کے مطابق ایک بار bit rotation کرتا ہے، دوبارہ مکمل hash نہیں لگاتا۔ `xorf`، `xorfilter-rs` کے ساتھ موازنے کے لیے یہ سطر دیکھیں، تینوں میں صرف فلٹر کو measure کیا گیا ہے۔ "ihash key" میں ہر کی کی hashing cost شامل ہے، جو original key bytes سے فلٹر تک end-to-end وقت ظاہر کرتا ہے۔
 
 query راستہ ہر کی کے لیے مقررہ طور پر 3 بار fingerprint read، 3 بار XOR، ایک comparison، کوئی branch نہیں۔ 4-way batch query 12 بار کی reads کو interleaved رکھتا ہے، چھوٹے partitions L1 میں ہونے پر sequential query سے تقریباً 10% تیز ہوتا ہے۔
@@ -91,6 +103,7 @@ fn main() -> Result<(), xor_filter::Error> {
 - `Bf8::from_sorted_hashes(&hashes)`: strict ascending order کی درخواست ہے، sort اور copy سے بچاؤ، SST build مرحلے میں پہلے سے sorted hashes کے لیے مناسب ہے۔
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: caller کے پاس موجود descriptors اور fingerprints سے owned فلٹر دوبارہ بنتا ہے۔ caller کو پہلے بیرونی crc32 اور length verify کرنا ہوتا ہے۔
 - `Scratch::with_capacity(key_n)` reusable scratch space reserve کرتا ہے۔ `from_keys_with`، `try_from_hashes_with`، `from_sorted_hashes_with` ایک ہی scratch کو reuse کرتے ہیں، تاکہ ہر partition پر peeling array دوبارہ allocate نہ ہو۔ scratch serialize نہیں ہوتی، خالص build array تقریباً 26 B/key، hash buffer سمیت تقریباً 34 B/key۔
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (یا `with_key_count_and_bits`): اسٹریمنگ سنگل پاس تعمیر کے لیے 64 بائٹ الائنڈ بلاکس پر مبنی بلوم فِلٹر بلڈر؛ `push_hash` کال کرنے سے براہِ راست بِٹس سیٹ کیے جاتے ہیں اور مکمل ہیش ایری کیش نہیں کی جاتی، `finish()` خالی ان پٹ پر `None` واپس کرتا ہے، اور `byte_len_for_keys` سے مختص کیے جانے والے بائٹس کی تعداد سے پہلے اندازہ لگایا جا سکتا ہے۔
 
 ### query
 
@@ -147,4 +160,4 @@ Binary Fuse build extreme inputs پر fail ہو سکتا ہے، `Error::BuildFai
 
 fingerprint content corruption layout verification سے نہیں معلوم ہو سکتا۔ پڑھنے والی تہہ کو پہلے بیرونی crc32 verify کرنا ہوگا، پھر `Ref::from_parts` call کرنا ہوگا؛ verification skip کرنے سے موجودہ کی کو absent قرار دے دیا جا سکتا ہے۔ layout mismatch پر `Error::InvalidLayout` یا `Error::LengthMismatch` return ہوتا ہے۔
 
-implementation [libm](https://crates.io/crates/libm)، [thiserror](https://crates.io/crates/thiserror) اور [ihash](https://crates.io/crates/ihash) پر انحصار کرتا ہے، سب `no_std` کے لیے دستیاب ہیں۔
+نفاذ [fearless_simd](https://crates.io/crates/fearless_simd)، [libm](https://crates.io/crates/libm)، [thiserror](https://crates.io/crates/thiserror) اور [ihash](https://crates.io/crates/ihash) پر منحصر ہے؛ یہ سب `no_std` میں استعمال ہو سکتے ہیں۔ `std` فیچر فعال ہونے پر، `FastLocalBloom`، `FastBloom` اور `Ribbon`، `fearless_simd` کے ذریعے خودکار طور پر کراس پلیٹ فارم ویکٹر ایکسلیشن فعال کر دیتے ہیں؛ غیر فعال ہونے پر وہ اسکیلر نفاذ پر واپس آ جاتے ہیں۔

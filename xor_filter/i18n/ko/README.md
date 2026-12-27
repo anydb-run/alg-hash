@@ -30,6 +30,18 @@
 
 <!-- BENCH:END -->
 
+### 크로스 플랫폼 벡터 가속 비교
+
+`cargo +nightly bench -p xor_filter --bench simd`를 사용하여 Apple M2 Max에서 직접 측정(262144개 키, 10만 회 쿼리, 모든 벡터 및 스칼라 경로 결과 완전히 일치):
+
+- `FastLocalBloom` 일치: 스칼라 197.35 M query/s, 벡터 368.69 M query/s, 배치 405.07 M query/s
+- `FastLocalBloom` 미일치: 스칼라 72.76 M query/s, 벡터 379.43 M query/s, 배치 429.46 M query/s
+- `Ribbon` 7비트 일치: 스칼라 22.09 M query/s, 벡터 93.79 M query/s, 배치 110.89 M query/s
+- `Ribbon` 7비트 미일치: 스칼라 22.57 M query/s, 벡터 93.92 M query/s, 배치 112.53 M query/s
+- `Ribbon` 8비트 일치: 스칼라 26.56 M query/s, 벡터 175.78 M query/s, 배치 247.82 M query/s
+- `Ribbon` 8비트 미일치: 스칼라 26.70 M query/s, 벡터 175.50 M query/s, 배치 253.93 M query/s
+- `Bf8` 배치 탐색: 일치 1046.87 M query/s, 미일치 982.24 M query/s
+
 "프리해시"는 입력이 이미 `ihash::hash64`의 `u64`임을 의미하며, 필터는 seed 기준 비트 회전을 한 번만 수행하고 완전한 해시를 다시 계산하지 않습니다. `xorf`, `xorfilter-rs`와 비교할 때 이 행을 참조하세요. 세 가지 모두 필터 자체만 측정합니다. "ihash key"는 각 키의 해시 비용을 포함하며, 원시 키 바이트에서 필터에 진입하는 단방향 소요 시간을 나타냅니다.
 
 쿼리 경로는 각 키당 지문 읽기 3회, XOR 3회, 비교 1회가 고정되어 있으며 분기가 없습니다. 4-웨이 배치 쿼리는 12회 읽기를 교차 배치하여, 작은 파티션이 L1 캐시에 있을 때 건별 쿼리보다 약 10% 빠릅니다.
@@ -91,6 +103,7 @@ fn main() -> Result<(), xor_filter::Error> {
 - `Bf8::from_sorted_hashes(&hashes)`: 엄밀한 증가 순서를 요구하며, 정렬과 복사를 생략합니다. SST 빌드 단계에서 이미 정렬된 해시에 적합합니다.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: 호출자가 소유한 설명자와 지문으로 owned 필터를 재구성합니다. 호출자는 먼저 외부 crc32와 길이를 검증해야 합니다.
 - `Scratch::with_capacity(key_n)`은 재사용 가능한 임시 버퍼를 예약합니다. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with`는 동일한 임시 버퍼를 재사용하여 각 파티션마다 peeling 배열을 중복 배정하는 것을 방지합니다. 임시 버퍼는 직렬화되지 않으며, 순수 빌드 배열은 약 26 B/key, 해시 버퍼 포함 시 약 34 B/key입니다.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)`(또는 `with_key_count_and_bits`): 스트리밍 단일 패스 구축을 위한 64바이트 정렬 블록식 블룸 필터 빌더. `push_hash`를 호출하면 직접 비트를 설정하고 전체 해시 배열을 캐시하지 않으며, `finish()`는 입력이 비어 있을 때 `None`을 반환. `byte_len_for_keys`로 할당할 바이트 수를 사전에 추정할 수 있음.
 
 ### 쿼리
 
@@ -147,4 +160,4 @@ Binary Fuse 빌드는 극단적 입력에서 실패할 수 있으며, `Error::Bu
 
 지문 내용 손상은 레이아웃 검증으로 발견할 수 없습니다. 읽기 측에서는 먼저 외부 crc32를 검증한 후 `Ref::from_parts`를 호출해야 하며, 검증을 건너뛰면 존재하는 키를 존재하지 않는다고 잘못 판단할 수 있습니다. 레이아웃 불일치는 `Error::InvalidLayout` 또는 `Error::LengthMismatch`를 반환합니다.
 
-구현은 [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror), [ihash](https://crates.io/crates/ihash)에 의존하며, 모두 `no_std`에서 사용 가능합니다.
+구현은 [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror), [ihash](https://crates.io/crates/ihash)에 의존하며, 모두 `no_std`에서 사용 가능. `std` 기능이 활성화되면 `FastLocalBloom`, `FastBloom`, `Ribbon`은 `fearless_simd`를 통해 크로스 플랫폼 벡터 가속이 자동으로 활성화되고, 비활성화 시 스칼라 구현으로 회귀함.

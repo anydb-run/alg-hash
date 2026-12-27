@@ -30,6 +30,18 @@
 
 <!-- BENCH:END -->
 
+### ការប្រៀបធៀបការពន្លឿនវ៉ិចទ័រឆ្លងវេទិកា
+
+ប្រើ `cargo +nightly bench -p xor_filter --bench simd` ដើម្បីធ្វើតេស្តជាក់ស្តែងលើ Apple M2 Max (គន្លឹះ 262144 និងការស្វែងរក 100,000 ដង ដោយលទ្ធផលនៃផ្លូវវ៉ិចទ័រ និងផ្លូវស្កាលែរទាំងអស់ស្របគ្នាទាំងស្រុង)៖
+
+- `FastLocalBloom` ត្រូវគ្នា៖ ស្កាលែរ 197.35 M query/s, វ៉ិចទ័រ 368.69 M query/s, ប្រមាណវិធីប្រមូលផ្តុំ 405.07 M query/s
+- `FastLocalBloom` មិនត្រូវគ្នា៖ ស្កាលែរ 72.76 M query/s, វ៉ិចទ័រ 379.43 M query/s, ប្រមាណវិធីប្រមូលផ្តុំ 429.46 M query/s
+- `Ribbon` 7 ប៊ីតត្រូវគ្នា៖ ស្កាលែរ 22.09 M query/s, វ៉ិចទ័រ 93.79 M query/s, ប្រមាណវិធីប្រមូលផ្តុំ 110.89 M query/s
+- `Ribbon` 7 ប៊ីតមិនត្រូវគ្នា៖ ស្កាលែរ 22.57 M query/s, វ៉ិចទ័រ 93.92 M query/s, ប្រមាណវិធីប្រមូលផ្តុំ 112.53 M query/s
+- `Ribbon` 8 ប៊ីតត្រូវគ្នា៖ ស្កាលែរ 26.56 M query/s, វ៉ិចទ័រ 175.78 M query/s, ប្រមាណវិធីប្រមូលផ្តុំ 247.82 M query/s
+- `Ribbon` 8 ប៊ីតមិនត្រូវគ្នា៖ ស្កាលែរ 26.70 M query/s, វ៉ិចទ័រ 175.50 M query/s, ប្រមាណវិធីប្រមូលផ្តុំ 253.93 M query/s
+- `Bf8` ការស្វែងរកប្រមូលផ្តុំ៖ ត្រូវគ្នា 1046.87 M query/s, មិនត្រូវគ្នា 982.24 M query/s
+
 “ការធ្វើហាសជាមុខ”មានន័យថា ទិន្នន័យបញ្ចូលបានក្លាយជា `u64` របស់ `ihash::hash64` រួចហើយ ដូច្នេះត្រចៀកកាត់ធ្វើតែការបង្វិលប៊ីតម្តងតាម `seed` ប៉ុណ្ណោះ ដោយមិនចាំបាច់គណនាហាសពេញលេញទៀត។ នៅពេលប្រៀបធៀបជាមួយ `xorf` និង `xorfilter-rs` សូមមើលបន្ទាត់នេះ ព្រោះទាំងបីសាកល្បងតែត្រចៀកកាត់ផ្ទាល់ប៉ុណ្ណោះ។ “`ihash key`”រួមបញ្ចូលថ្លៃដើមហាសរបស់គន្លឹះនីមួយៗ ដែលតំណាងឱ្យរយៈពេលពេញលេញចាប់ពីបៃត្តគន្លឹះដើមរហូតដល់ចូលទៅក្នុងត្រចៀកកាត់។
 
 ផ្លូវស្វែង key មួយៗមានតែ 3 ដង fingerprint read, 3 ដង XOR, 1 ដង compare, មិនមាន branch។ 4-way batch query ដាក់ 12 ដង read ជំនួសគ្នា, បើ partition តូចនៅ L1 លឿនជាង query មួយៗប្រហែល 10%។
@@ -91,6 +103,7 @@ fn main() -> Result<(), xor_filter::Error> {
 - `Bf8::from_sorted_hashes(&hashes)`: តម្រូវឱ្យ strictly increasing, លើកចេញការតម្រៀប និង copy, សាកសមសម្រាប់ hash ដែលរួចមានលំដាប់នៅកាលសាង SST។
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`៖ ស្តារឡើងវិញនូវហ្វីលធ័រ owned ពី descriptor និង fingerprint ដែលម្ចាស់ការហៅប្រើកាន់។ ម្ចាស់ការហៅប្រើត្រូវផ្ទៀងផ្ទាត់ crc32 នៅស្រទាប់ខាងក្រៅ និងប្រវែងជាមុនសិន។
 - `Scratch::with_capacity(key_n)` រក្សាទុក scratch ដែលអាចប្រើម្តងទៀត។ `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` ប្រើ scratch ដដែល, ជៀសវាង allocate peeling array ឡើងវិញសម្រាប់ partition នីមួយៗ។ មិន serialize scratch; build array ទាន់តែប្រហែល 26 B/key, រួម hash buffer ប្រហែល 34 B/key។
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (ឬ `with_key_count_and_bits`)៖ ជាឧបករណ៍បង្កើត Bloom filter បែបប្លុកដែលរៀបចំឱ្យស្របនឹង 64 បៃ សម្រាប់ការកសាងតាមលំហូរក្នុងមួយវគ្គ; ការហៅ `push_hash` ដាក់ប៊ីតដោយផ្ទាល់ ហើយមិនរក្សាទុកអារេហាសទាំងមូលក្នុងអង្គចងចាំទេ រីឯ `finish()` ប្រគល់ `None` នៅពេលគ្មានទិន្នន័យចូល។ អាចប្រើ `byte_len_for_keys` ដើម្បីប៉ាន់ស្មានចំនួនបៃដែលត្រូវកក់ទុកជាមុន។
 
 ### ការស្វែង
 
@@ -147,4 +160,4 @@ Binary Fuse ពេលសាង input កម្រិតខ្លាំងអា�
 
 Fingerprint ខូចមិនអាចរកឃើញតាម layout verification។ ខ្ីងអានត្រូវ verify crc32 ខាងក្រៅក្នុងមុន, រួចហៅ `Ref::from_parts`; បើ skip verification អាច misjudge key ដែលមានថាមិនមាន។ Layout មិនដូចគ្នាត្រឡប់ `Error::InvalidLayout` ឬ `Error::LengthMismatch`។
 
-ការអនុវត្តពឹងផ្អែកលើ [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) និង [ihash](https://crates.io/crates/ihash), ទាំងអស់អាចប្រើនៅ `no_std`។
+ការអនុវត្តពឹងផ្អែកលើ [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) និង [ihash](https://crates.io/crates/ihash) ដែលទាំងអស់អាចប្រើបានក្នុង `no_std`។ នៅពេលបើកលក្ខណៈ `std` ទាំង `FastLocalBloom`, `FastBloom` និង `Ribbon` នឹងបើកការពន្លឿនវ៉ិចទ័រឆ្លងវេទិកាដោយស្វ័យប្រវត្តិតាមរយៈ `fearless_simd`; បើមិនបើកទេ វានឹងត្រឡប់ទៅប្រើការអនុវត្តស្កាលែរវិញ។

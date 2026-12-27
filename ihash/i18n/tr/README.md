@@ -11,13 +11,13 @@ Genel amaçlı şifrelemesiz hash fonksiyonları genellikle iki tür mühendisli
 
 `ihash`, 32 / 64 / 128 / 256 bitlik önek tutarlı özetleri, rastgele uzunlukta akışkan anahtar akışı ve 8 baytlık hash tablosu durumu sunar.
 
-Çıktı, `x86_64`, `x86`, `aarch64`, yerleşik skaler T-table yedek yolu ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ile saf CPU yazılım vektörü ([fearless_simd](https://docs.rs/fearless_simd)) arasında bit düzeyinde eşittir; `#![no_std]` ve C ABI dışa aktarımını destekler.
+Çıktılar `x86_64`, `x86`, `aarch64`, dahili skaler T-table yedeklemesi ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ve saf CPU yazılım vektörü ([fearless_simd](https://docs.rs/fearless_simd)) arasında bit düzeyinde eşittir; `#![no_std]` ve C ABI dışa aktarımını destekler.
 
 ${ ./bench/overview.md }
 
 ## Kullanım
 
-Tam örnek kod için [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) dosyasına bakınız; çalıştırma komutu:
+Tam örnek kod [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) dosyasında yer alır; çalıştırma komutu:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Neden etkinleştirilmeli?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; `std` etkinleştirildiğinde `std::io::Read` uygular.
 - `IHasher`: `new()`, `finish_u128()`; `core::hash::Hasher` uygulaması
 - `IBuildHasher`: `new()`, `default()` (`std` altında her iş parçacığı için rastgele bağımsız tohum, `no_std` altında `0` tohumuna geri düşer)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (`std` etkin olduğunda sağlanır; `new()` ve `with_capacity(cap)` destekler)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt` ve `HashSetExt` (`std` etkinleştirildiğinde `hashbrown` tabanlı olarak sunulur; `new()` ve `with_capacity(cap)` desteklenir)
 
 ### Açık tohum modülü
 
@@ -127,7 +127,7 @@ Sabit `u64` tohumu geçirirken `ihash::seed` altındaki ilgili işlevleri çağ�
 ### Saf yazılım yedeği ve C arayüzü
 
 - `ihash::cpu` (`cpu` özelliği gerekir): Kök modülün tüm işlevlerini, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (`std` gerekir; kök modülün `HashMapExt` / `HashSetExt`'ini paylaşır) ile `cpu::seed` alt modülünü yansıtır ve serbest işlevler, `Stream`, `IHasher`, `IBuildHasher` ile tohumlu koleksiyon oluşturucuları için belirli `fearless_simd::Level` belirten `*_with_level`, `with_level` ve `from_root_with_level` giriş noktaları sağlar.
-- `ihash::c` (`c` özelliği gerekir): [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) başlık dosyasıyla tutarlı C ABI sembollerini dışa aktarır (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` ve karşılık gelen `*_seed` giriş noktaları); statik kütüphane oluşturmak için `cargo rustc -p ihash --release --features c --crate-type staticlib` çalıştırılabilir.
+- `ihash::c` (`c` özelliği gereklidir): [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) başlık dosyasıyla uyumlu C ABI sembollerini dışa aktarır (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` ve bunlara karşılık gelen `*_seed` giriş noktaları); statik kütüphane oluşturmak için `cargo rustc -p ihash --release --features c --crate-type staticlib` çalıştırılabilir.
 
 ## Özellik bayrakları
 
@@ -247,12 +247,12 @@ Aşağıda `F(x) = MixColumns(ShiftRows(SubBytes(x)))` anahtarsız tam AES turun
 
 - Çift anlamlı AES birleştirme: Derleme zamanında `AesMode` ile `PreXor` (`aarch64` yerel `aese + aesmc` makro birleştirme ve skaler T-table) ile `PostXor` (`x86` / `x86_64` yerel `aesenc` / `aesenclast`) XOR birleştirme sırası ayrıştırılır; sıcak döngüye ek XOR komutu eklenmez.
 - Statik satır içi yapma ve çalışma zamanı dağıtımı: `std` altında ihtiyaca göre `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` veya skaler T-table'e dağıtılır; `x86` / `x86_64` için derleme zamanında `+aes,+sse2` açıldığında `0..=128 B` doğrudan satır içine alınır, `> 128 B` ise yine çalışma zamanı algılamasıyla otomatik olarak daha geniş arka uca yükseltilir.
-- Saf yazılım vektörü ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` 64 bayt hizalı 4×1 KiB skaler T-tablosu kullanır ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` 4 / 8 yollu bantlı blok bölme ile işlenir; `> 2048 B` her toplu işlemde 32 çift bant grubu, 4 grup 64B durum dilimini yerinde döndürerek 16 yollu durumu ilerletir ve kayıt taşmasını ortadan kaldırır; `>= 64 B` akışçı çıktı 4 blok paralel 3 tur SIMD CTR ile işlenir; [fearless_simd](https://docs.rs/fearless_simd) tabanlı sıfır platform koşullu derleme dağıtımı: geniş bayt arama tablosu arka uçları (NEON `TBL4`, AVX-512, WASM) tam tablo S-box kullanır, AVX2 / SSE4.2 `GF((2^4)^2)` bileşik alan kulesi araması kullanır; donanım bayt permütasyonu mevcut olmadığında otomatik olarak skaler T-tablosuna geri düşülür, sonuçlar bit bit aynıdır.
+- Saf yazılım vektörü ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` için 64 bayt hizalı 4×1 KiB skaler T-table kullanılır ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` için 4/8 yollu şeritli parçalama uygulanır; `> 2048 B` için her 32 gruplu çift şerit, 4 adet 64B durum dilimini yerinde döndürerek 16 yollu durumu ilerletir ve yazmacı taşmasını önler; `>= 64 B` akış çıktısı 4 bloğun paralel 3 tur SIMD CTR kullanır; [fearless_simd](https://docs.rs/fearless_simd) tabanlı, platform koşullarına göre derleme zamanı yönlendirmesi yapılır: geniş baytlı tablo bakımı arka uçları (NEON `TBL4`, AVX-512, WASM) tam tablo S-box kullanır; AVX2 / SSE4.2 `GF((2^4)^2)` bileşik alan kule tabanlı tablo bakımı kullanır; donanımsal bayt karıştırma yoksa otomatik olarak skaler T-table'e geri dönülür ve sonuçlar bit düzeyinde tutarlıdır.
 
 ### Hash Tablosu Durumu ve Tohum İzolasyonu
 
 `IHasher`, akış durumunu tek bir 8 baytlık `u64`'e sıkıştırır: Sabit uzunluklu tamsayı ve `0..=64 B` dilim yazma işlemleri 64×64->128 bit katlama çarpımı hızlı yolunu izler; `> 64 B` dilim yazma işlemleri ana AES 64 bitlik yoluna geri düşer (128 bitlik çıktı `finish_u128`, durum üzerinde bir katlama çarpımı daha yaparak yüksek 64 biti üretir).
 
-`std` etkin olduğunda, `IBuildHasher::default()`, iş parçacığı yerel `RandomState` ile başlatılan tohum yuvası üzerinden kilit içermeyen altın oran adımlaması yapar ve katlama yoluyla her tablo için bağımsız tohum türetir; 8 baytlık durum boyutunu korurken anahtarlar arası/tablolar arası hash sel saldırılarına direnç sağlar (karşılaştırmalı test için [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)'e bakın).
+`std` etkinleştirildiğinde `IBuildHasher::default()`, iş parçacığına özel `RandomState` ile başlatılan tohum yuvalarından kilit gerektirmeyen altın oran adımlaması gerçekleştirir ve her tabloya özgü bağımsız tohumlar türetir; bu sayede 8 baytlık durum boyutunu korurken anahtarlar ve tablolar arası hash selini engeller (karşılaştırmalı test için [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) dosyasına bakın).
 
 ${ ./bench/detail.md }

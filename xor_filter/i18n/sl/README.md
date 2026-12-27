@@ -30,6 +30,18 @@ Ne odvisen od `std`, uporablja samo `alloc`. Filter ni samoopisujoč: deskriptor
 
 <!-- BENCH:END -->
 
+### Prekplatna primerjava vektorskega pospeševanja
+
+Z uporabo `cargo +nightly bench -p xor_filter --bench simd` na Apple M2 Max izmerjeno (262144 ključev, 100.000 poizkov; vsi vektorski in skalarni potki dajejo popolnoma enake rezultate):
+
+- `FastLocalBloom` zadetek: skalar 197,35 M poizkov/s, vektor 368,69 M poizkov/s, sklopno 405,07 M poizkov/s
+- `FastLocalBloom` izpust: skalar 72,76 M poizkov/s, vektor 379,43 M poizkov/s, sklopno 429,46 M poizkov/s
+- `Ribbon` 7-bitni zadetek: skalar 22,09 M poizkov/s, vektor 93,79 M poizkov/s, sklopno 110,89 M poizkov/s
+- `Ribbon` 7-bitni izpust: skalar 22,57 M poizkov/s, vektor 93,92 M poizkov/s, sklopno 112,53 M poizkov/s
+- `Ribbon` 8-bitni zadetek: skalar 26,56 M poizkov/s, vektor 175,78 M poizkov/s, sklopno 247,82 M poizkov/s
+- `Ribbon` 8-bitni izpust: skalar 26,70 M poizkov/s, vektor 175,50 M poizkov/s, sklopno 253,93 M poizkov/s
+- `Bf8` sklopno iskanje: zadetek 1046,87 M poizkov/s, izpust 982,24 M poizkov/s
+
 »Predzgoščeno« pomeni, da je vhod že `u64` iz `ihash::hash64`; filter izvede samo eno bitno rotacijo glede na seed in ne izračuna celotnega zgoščevanja. Pri primerjavi z `xorf` in `xorfilter-rs` glejte to vrstico; vsi trije merijo samo filter. »ihash key« vključuje strošek zgoščevanja vsakega ključa in predstavlja end-to-end čas od bajtov izvornega ključa do vstopa v filter.
 
 Pot poizvedbe za vsak ključ izvede natanko 3 branja prstnih odtisov, 3 XOR-e in eno primerjavo, brez vejitev. Paketna poizvedba s 4 potmi preplete 12 branj; ko je majhna particija v L1, je približno 10 % hitrejša od poizvedbe po posameznih elementih.
@@ -91,6 +103,7 @@ Isti ključ mora pri zapisu in poizvedbi uporabljati isto zgoščevalno funkcijo
 - `Bf8::from_sorted_hashes(&hashes)`: zahteva strogo naraščajoče zgoščene vrednosti, prihrani razvrščanje in kopiranje; primerno za zgoščene vrednosti, ki so med gradnjo SST že urejene.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: iz deskriptorja in prstnih odtisov, ki so v lasti klicatelja, obnovi owned filter. Klicatelj mora najprej preveriti zunanji crc32 in dolžino.
 - `Scratch::with_capacity(key_n)` rezervira ponovno uporabno začasno shrambo. `from_keys_with`, `try_from_hashes_with` in `from_sorted_hashes_with` ponovno uporabijo isto začasno shrambo, da se izognete večkratnemu dodeljevanju peeling polj za vsako particijo. Začasna shramba se ne serializira; samo gradbena polja približno 26 B/key, z vključenim medpomnilnikom za hash približno 34 B/key.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (ali `with_key_count_and_bits`): gradnik Bloomovega filtra v 64-bajtno poravnanih blokih, namenjen enopotni prenosni gradnji; klic `push_hash` neposredno postavi bit, ne predpomni pa celotnega polja hash vrednosti, `finish()` ob praznem vstopu vrne `None`, z `byte_len_for_keys` pa lahko vnaprej ocenimo število dodeljenih bajtov.
 
 ### Poizvedba
 
@@ -147,4 +160,4 @@ Gradnja Binary Fuse lahko pri skrajnih vhodih ne uspe in vrne `Error::BuildFaile
 
 Poškodbe vsebine prstnih odtisov ni mogoče odkriti s preverjanjem postavitve. Bralna stran mora najprej preveriti zunanji crc32 in nato poklicati `Ref::from_parts`; če preverjanje preskoči, lahko obstoječi ključ napačno razglasi za neobstoječega. Neskladna postavitev vrne `Error::InvalidLayout` ali `Error::LengthMismatch`.
 
-Implementacija je odvisna od [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) in [ihash](https://crates.io/crates/ihash); vse je mogoče uporabiti v `no_std`.
+Implementacija je odvisna od [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) in [ihash](https://crates.io/crates/ihash); vse so na voljo tudi za `no_std`. Kadar je omogočena lastnost `std`, `FastLocalBloom`, `FastBloom` in `Ribbon` prek `fearless_simd` samodejno vklopijo prekplatno vektorsko pospeševanje, kadar pa ni, se uporabi skalarna implementacija.

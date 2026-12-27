@@ -30,6 +30,18 @@ Ne zavisi o `std`, koristi samo `alloc`. Filter nije samoprepoznatljiv: deskript
 
 <!-- BENCH:END -->
 
+### Poređenje vektorskog ubrzanja preko platformi
+
+На Apple M2 Max-у мерењем помоћу `cargo +nightly bench -p xor_filter --bench simd` (262 144 кључа, 100 000 упита; резултати свих векторских и скаларних путања потпуно су идентични):
+
+- Погодак `FastLocalBloom`: скаларно 197.35 M query/s, векторски 368.69 M query/s, пакетно 405.07 M query/s
+- Промашај `FastLocalBloom`: скаларно 72.76 M query/s, векторски 379.43 M query/s, пакетно 429.46 M query/s
+- Погодак `Ribbon` са 7 бита: скаларно 22.09 M query/s, векторски 93.79 M query/s, пакетно 110.89 M query/s
+- Промашај `Ribbon` са 7 бита: скаларно 22.57 M query/s, векторски 93.92 M query/s, пакетно 112.53 M query/s
+- Погодак `Ribbon` са 8 бита: скаларно 26.56 M query/s, векторски 175.78 M query/s, пакетно 247.82 M query/s
+- Промашај `Ribbon` са 8 бита: скаларно 26.70 M query/s, векторски 175.50 M query/s, пакетно 253.93 M query/s
+- Пакетно испитивање `Bf8`: погодак 1046.87 M query/s, промашај 982.24 M query/s
+
 „Pre-haširano" znači da je ulaz već `u64` vrednost iz `ihash::hash64`; filter samo radi jednu bitnu rotaciju po seed-u, bez punog haširanja. Kod poređenja sa `xorf` i `xorfilter-rs` gledati ovaj red — sva tri mere samo sam filter. „ihash key" uključuje trošk haširanja svakog ključa i predstavlja end-to-end trajanje od sirovih bajtova ključa do prolaska kroz filter.
 
 Putanja upita za svaki ključ vrši tačno 3 čitanja otiska, 3 XOR-a i jednu uporedbu, bez grananja. Batch od 4 upita raspoređuje 12 čitanja interleave; za male particije smeštene u L1 kešu ~10% brže od pojedinačnih upita.
@@ -91,6 +103,7 @@ Isti ključ pri pisanju i upitu mora koristiti istu haš funkciju. Ključni inte
 - `Bf8::from_sorted_hashes(&hashes)`: zahteva strogo rastući redosled, štedi sortiranje i kopiranje — pogodno za hash-ove koji su već sortirani u fazi izgradnje SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: rekonstruiše owned filter iz deskriptora i otisaka koje poseduje pozivaoc. Pozivaoc mora pre toga da proveri spoljašnji crc32 i dužinu.
 - `Scratch::with_capacity(key_n)` rezerviše ponovno upotrebljiv scratch prostor. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` dele isti scratch, izbegavajući ponovno dodeljivanje peeling niza za svaku particiju. Scratch se ne serializuje; čist niz za izgradnju ≈ 26 B/ključ, sa hash buferom ≈ 34 B/ključ.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (или `with_key_count_and_bits`): конструктор Блумовог филтера у блоковима од 64 бајта, поравнатим на 64 бајта, намењен једнопролазној изградњи током стриминга; позивом `push_hash` битови се постављају директно, без кеширања комплетне табеле хашева, док `finish()` враћа `None` када улаз ништа не садржи. Број бајтова потребних за алокацију може се унапред проценити помоћу `byte_len_for_keys`.
 
 ### Upiti
 
@@ -147,4 +160,4 @@ Izgradnja Binary Fuse može neuspeti kod ekstremnih ulaza, vraća `Error::BuildF
 
 Oštećenje sadržaja otisaka ne može se otkriti proverom rasporeda. Čitalac mora prvo da proveri spoljašnji crc32, pa da pozove `Ref::from_parts`; preskakanje provere može dovesti do toga da postoji ključ bude lažno procenjen kao ne postojeći. Nesejednost rasporeda vraća `Error::InvalidLayout` ili `Error::LengthMismatch`.
 
-Implementacija zavisi od [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) i [ihash](https://crates.io/crates/ihash) — sva tri kompatibilna sa `no_std`.
+Имплементација зависи од [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) и [ihash](https://crates.io/crates/ihash), који се сви могу користити у `no_std` окружењу. Када је омогућена карактеристика `std`, `FastLocalBloom`, `FastBloom` и `Ribbon` преко `fearless_simd` аутоматски активирају платформски независно векторско убрзање; у супротном се враћају на скаларне имплементације.

@@ -11,13 +11,13 @@ En 6 `x86_64` kaj `aarch64` gastomaŝinoj mezurite, la trafluojelo de plenlongaj
 
 `ihash` provizas 32 / 64 / 128 / 256-bitan prefikse koheran resumon, ĉiu-longan fluigan ĉifrofluon kaj 8-bajtan hakettabelan staton.
 
-La elĵetoj estas bit-samaj inter `x86_64`, `x86`, `aarch64`, la enmetita skala T-tabla fondaĵo ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) kaj la pura CPU-softvara vekto ([fearless_simd](https://docs.rs/fearless_simd)), subtenante `#![no_std]` kaj C-ABI-eksporton.
+La eligoj estas bito-pozaj egalaj inter `x86_64`, `x86`, `aarch64`, la enkonstruita skalaro T-table-rezervo ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) kaj la pura CPU-softvara vektoro ([fearless_simd](https://docs.rs/fearless_simd)); subtenas `#![no_std]` kaj C ABI-eksporton.
 
 ${ ./bench/overview.md }
 
 ## Uzado
 
-La kompleta ekzempla kodo troviĝas en [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); rulkomando:
+La kompleta ekzempla kodo troviĝas en [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); la rula komando estas:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Por kio necesas ebligi?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; kiam `std` estas ŝaltita, ĝi realigas `std::io::Read`
 - `IHasher`: `new()`, `finish_u128()`, efektivigas `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (sub `std` ĉiu-ŝruba hazarda sendependa semo; sub `no_std` faldiĝas al semo `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (provataj kiam `std` estas ebligita, subtenantaj `new()` kaj `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (kiam `std` estas aktivigita, provizataj surbaze de `hashbrown`, subtenas `new()` kaj `with_capacity(cap)`)
 
 ### Eksplicita sema modulo
 
@@ -127,7 +127,7 @@ Kiam fiksa `u64` semo estas enmetata, voku la korespondan funkcion sub `ihash::s
 ### Pura softvara fono kaj C-interfaco
 
 - `ihash::cpu` (bezonas trajton `cpu`): speglas ĉiujn funkciojn de la radika modulo, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (bezonas `std`, kunuzante la radikajn `HashMapExt` / `HashSetExt`) kaj la `cpu::seed`-submodulon, kaj por liberaj funkcioj, `Stream`, `IHasher`, `IBuildHasher` kaj semaj konjunto-konstruoj, provanta `*_with_level`, `with_level` kaj `from_root_with_level` enirojn por specifa `fearless_simd::Level`.
-- `ihash::c` (bezonas trajton `c`): eksportas C-ABI-simbojn kongruajn kun la ĉefdoslilo [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` kaj korespondaj `*_seed`-eniroj); eblas ekzekuti `cargo rustc -p ihash --release --features c --crate-type staticlib` por konstrui statan bibliotekon.
+- `ihash::c` (postulas la trajton `c`): eksportas C ABI-simbolojn kongruajn kun la kapfileto [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` kaj la kongruaj `*_seed`-enirejoj); oni povas konstrui statikan bibliotekan per `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Funkciaj ŝaltiloj
 
@@ -247,12 +247,12 @@ La 256-bitaj alta duonzo `hi` estas ebligata laŭ bezono per kompilitempa konsta
 
 - Du-semantika AES-fuzio: kompilotempe `AesMode` distingas `PreXor` (`aarch64` nativaj `aese + aesmc` makro-fuzio kaj skala T-tabla) kaj `PostXor` (`x86` / `x86_64` nativaj `aesenc` / `aesenclast`) Xor-fuziaj ordenoj, la varmpado ne aldonas Xor-instrukciojn.
 - Stata internligado kaj rundaĵa dissendo: sub `std`, laŭ-bezona dissendo al `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` aŭ skala T-tabla; `x86` / `x86_64` kompilotempe ebligante `+aes,+sse2`, `0..=128 B` rekte internligas, `> 128 B` daŭre rundaĵan detektadon por aŭtomate plifortigi al pli larĝa malantaŭo.
-- Pura softvara vektoro ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` uzas 4×1 KiB skalan T-tabelon kun 64-bajta alinigo ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` uzas 4 / 8-vian ŝtripsan blokadon; `> 2048 B` laŭ aĵero de 32 grupoj de duobaj ŝtripoj, 4 grupoj de 64B stataj slaboj rotaciĝas surloke por antaŭenigi 16-vian staton kaj tiel eliminigi registran suprafluadon; `>= 64 B` fluaj eliroj uzas 4-blokan paralelan 3-rundan SIMD CTR; bazite sur [fearless_simd](https://docs.rs/fearless_simd), kun nula platforma kondiĉa kompila dissendo; larĝbajta tabulara malantaŭa parto (NEON `TBL4`, AVX-512, WASM) uzas plenan S-keston, AVX2 / SSE4.2 uzas `GF((2^4)^2)` komponan domenan toran tabularan serĉon; sen harvara bajta interŝovo aŭtomate revenas al skala T-tabelo; rezultoj bito-por-bito samaj.
+- Pura softvara vektoro ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` iras tra 64-bajta alinigita 4×1 KiB skalaro T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` iras tra 4-/8-voja strieta blokado, `> 2048 B` per 32 grupoj da du-strioj en ĉiu batch rotaciaĝe antaŭenigas 4 grupoj da 64B-statoaj tranĉoj en 16 vojoj da stato por elimini registran superfluaĵon; `>= 64 B` flua eligo iras tra 4 paralelaj blokoj kaj 3 rondoj da SIMD CTR; surbaze de [fearless_simd](https://docs.rs/fearless_simd) nula platforma kondiĉa kompila distribuo, larĝbajta tabelserĉa finoĉeno (NEON `TBL4`, AVX-512, WASM) iras tra plena tabelo S-box, AVX2 / SSE4.2 iras tra `GF((2^4)^2)` kunmeta korpa turta tabelserĉo, kiam mankas aparata bajta miksaĵo, aŭtomate revenas al skalaro T-table, rezultoj bito-egalaj.
 
 ### Haŝa tabla stato kaj semo izolado
 
 `IHasher` kunpremas la fluan staton en unuopa 8-bajta `u64`: fiksa-longa entjeroj kaj `0..=64 B` sekcioj skribo iras tra 64×64→128-bitaj falda-multipla varmpado, `> 64 B` sekcioj skribo faldiĝas al ĉefa AES 64-bitaj vojo (128-bita elĵeto `finish_u128` al la stato faras ankoraŭ unu falda-multiplon por generi la altajn 64 bitojn).
 
-Kiam `std` estas ebligita, `IBuildHasher::default()` de ĉiu-ŝruba `RandomState`-initializita sem-sloto ekzekutas senluka ora-proporcian paŝon kaj faldas por derivi ĉiu-tablan sendependan semon, garantante 8-bajtan statan volumon samtempe rezistante inter-ŝlosilaj/inter-tablaj haŝaj inundoj (kontraŭ-testoj vidu [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Kiam `std` estas aktivigita, `IBuildHasher::default()` prenas la semon el la fadene loka per `RandomState` iniciigita sema fendo, efektivigas senŝlosilan oran proporcion paŝon kaj plifaldas por derivi sendependan semon por ĉiu tabelo; tiel ĝi kontraŭas hasan inundon inter ŝlosiloj/inter tabeloj, konservante staton de 8 bajtoj (por kompara testo, vidu [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

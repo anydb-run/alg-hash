@@ -30,6 +30,18 @@ xor_filter（ቅድመ ሃሽ） | 9.04 | 0.401% | 1104.0 KB |
 
 <!-- BENCH:END -->
 
+### የባለብዙ መድረክ ቬክተር ማፋጠን ንጽጽር
+
+በ`cargo +nightly bench -p xor_filter --bench simd` መጠቀም በApple M2 Max ላይ በተግባር ተፈትኗል (262144 ቁልፎች፣ 100,000 ጊዜ ማግኘት፣ የሁሉም ቬክተርና ስካላር መንገዶች ውጤቶች ሙሉ በሙሉ ተመሳሳይ ናቸው)፡
+
+- `FastLocalBloom` ተገኝቷ፡ ስካላር 197.35 M query/s፣ ቬክተር 368.69 M query/s፣ በቡድን 405.07 M query/s
+- `FastLocalBloom` አልተገኘም፡ ስካላር 72.76 M query/s፣ ቬክተር 379.43 M query/s፣ በቡድን 429.46 M query/s
+- `Ribbon` 7 ቢት ተገኝቷ፡ ስካላር 22.09 M query/s፣ ቬክተር 93.79 M query/s፣ በቡድን 110.89 M query/s
+- `Ribbon` 7 ቢት አልተገኘም፡ ስካላር 22.57 M query/s፣ ቬክተር 93.92 M query/s፣ በቡድን 112.53 M query/s
+- `Ribbon` 8 ቢት ተገኝቷ፡ ስካላር 26.56 M query/s፣ ቬክተር 175.78 M query/s፣ በቡድን 247.82 M query/s
+- `Ribbon` 8 ቢት አልተገኘም፡ ስካላር 26.70 M query/s፣ ቬክተር 175.50 M query/s፣ በቡድን 253.93 M query/s
+- `Bf8` በቡድን ምርመራ፡ ተገኝቷ 1046.87 M query/s፣ አልተገኘም 982.24 M query/s
+
 "ማዳመጥ" ማለት ግቤቱ በዋናነት `ihash::hash64` `u64` ቢሆን፣ ማጣሪያው በ-seed ላይ የሚመሰረተ ቢት ሽግግር አንድ ጊዜ ብቻ ያደርጋል፣ ሙሉ ሓሺ አይሰላም። ከ-`xorf`፣ `xorfilter-rs` ጋር ሲነጻጸር ይህንን መስፈርት ይመልከት፣ ሶስቱም ማጣሪያውን ብቻ ይፈትናሉ። "ihash key" የእያንዳንዱ ቁልፍ የሓሺ ዋጋን ይቀዳም፣ ከመጀመሪያው የቁልፍ ባይቶች ወደ ማጣሪያ ግባና ለመውጫ ጊዜን ይወክላል።
 
 የፍላጎት መንገድ በእያንዳንዱ ቁልፍ ቋሚ 3 ጊዜ ፊንግርፕሪንት ማንበብ፣ 3 ጊዜ XOR፣ አንድ ጊዜ ማወዳደር፣ ዘርፍ የለም። 4-ወገን የወረፋ ፍላጎት 12 ጊዜ ማንበብ ጭብጭብት ያቀምጣል፣ ትንሽ ክፍል በ-L1 ውስጥ ሲሆን ከእያንዳንዱ ፍላጎት በግምት 10% ፈጣን ነው።
@@ -91,6 +103,7 @@ fn main() -> Result<(), xor_filter::Error> {
 - `Bf8::from_sorted_hashes(&hashes)`፡ ትክክለኛ መጨረሻ ያስፈልጋል፣ ደረጃ ማስቀመጥና ምቀረጫ ያስወግዳል፣ የ-SST ግንባታ ደረጃ ግብረ-አርፊቲክ ደረጃ ያሉበትን hash ለሚስማሙ ነው።
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`፡ ከተጠሪው ያለው መግለጫ እና ፊንግርፕሪንት ይጀምራል። ተጠሪው መጀመሪያ ውጫዊ crc32 እና ርዝመት መረጋገጥ አለባቸው።
 - `Scratch::with_capacity(key_n)` ዳግም ጠቀም የሚችሉ መካከላኛ ምርጥ ይያዛል። `from_keys_with`፣ `try_from_hashes_with`፣ `from_sorted_hashes_with` ተመሳሳይ መካከላኛ ምርጥ ያገናኛሉ፣ በእያንዳንዱ ክፍል peeling ዝርዝርን ዳግም ማከፋፈል ያስወግዳሉ። መካከላኛ ምርጥ አይተሣሰርም፣ ንጹር ግንባታ ዝርዝር ወደ 26 B/key፣ hash ቦቫ ሲያካትት ወደ 34 B/key።
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (ወይም `with_key_count_and_bits`)፡ ለፍሰታዊ አንድ ጊዜ ግንባታ የተዘጋጀ 64 ባይት የተስተካከለ በብሎክ የሚሠራ የብሉም ፊልተር ገንቢ፤ `push_hash`ን በመጠቀም ሙሉ የሃሽ ሰንጠረዥን ሳይቀምስ ቀጥታ ቢትዎችን ያስቀምሳል፣ `finish()`ም ባዶ ግብዓት ሲኖር `None` ይመልሳል፣ የሚያስፈልገውን የባይት መጠን በቅድሚያ ለመገመት `byte_len_for_keys`ን መጠቀም ይቻላል።
 
 ### ፍላጎት
 
@@ -147,4 +160,4 @@ fn main() -> Result<(), xor_filter::Error> {
 
 የፊንግርፕሪንት ቅጣት ስንት በህንፀት ማረጋገጫ መገኘት አይችልም። የማንበብ ጎን በመጀመሪያ ውጫዊ crc32 ማረጋገጥ አለበት፣ ከዚያ `Ref::from_parts` ማስቻል፤ ማረጋገጥን ሲተቀስ ያለ ቁልፍ "አይኖት" ተብሎ ሊረበሽ ይችላል። የህንፀት ልዩነት `Error::InvalidLayout` ወይም `Error::LengthMismatch` ይመልሳል።
 
-ዘዴው [libm](https://crates.io/crates/libm)፣ [thiserror](https://crates.io/crates/thiserror) እና [ihash](https://crates.io/crates/ihash) ላይ ይመሰረታል፣ ሁሉም ለ `no_std` ተስማሚ ናቸው።
+የተግባር አፈጻጸሙ [fearless_simd](https://crates.io/crates/fearless_simd)፣ [libm](https://crates.io/crates/libm)፣ [thiserror](https://crates.io/crates/thiserror) እና [ihash](https://crates.io/crates/ihash) ላይ የተመረኮዘ ሲሆን፣ ሁሉም `no_std` ውስጥ ሊጠቀሙ ይችላሉ። `std` ባህሪ ሲከፈት፣ `FastLocalBloom`፣ `FastBloom` እና `Ribbon` በ`fearless_simd` አማካይነት በራሳቸው የባለብዙ መድረክ ቬክተር ማፋጠንን ያስነሳሉ፤ ሳይከፈት ግን ወደ ስካላር አፈጻጸም ይመለሳሉ።

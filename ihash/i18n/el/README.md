@@ -11,13 +11,13 @@
 
 `ihash` παρέχει συνόψεις με συνεπές πρόθεμα 32 / 64 / 128 / 256 bit, ροή κλειδιού (key stream) μεταβλητού μήκους και κατάσταση πίνακα κατακερματισμού 8 byte.
 
-Η έξοδος είναι bit-by-bit ισότιμη μεταξύ `x86_64`, `x86`, `aarch64`, ενσωματωμένου scalar T-table fallback ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) και καθαρού CPU SIMD ([fearless_simd](https://docs.rs/fearless_simd)), με υποστήριξη `#![no_std]` και εξαγωγής C ABI.
+Οι εξόδους είναι bit-ίδιες μεταξύ `x86_64`, `x86`, `aarch64`, του ενσωματωμένου υποστηρικτικού μηχανισμού T-table με scalar υπολογισμούς ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) και του καθαρά λογισμικού διανυσματικού υπολογισμού για CPU ([fearless_simd](https://docs.rs/fearless_simd)), υποστηρίζοντας το `#![no_std]` και εξαγωγή μέσω C ABI.
 
 ${ ./bench/overview.md }
 
 ## Χρήση
 
-Πλήρης παράδειγμα code βλέπε [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), εντολή εκτέλεσης:
+Ο πλήρης παραδειγματικός κώδικας βρίσκεται στο [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), εντολή εκτέλεσης:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, υλοποιεί `std::io::Read` όταν είναι ενεργό το `std`
 - `IHasher`: `new()`, `finish_u128()`, υλοποιεί `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (κάθε thread έχει τυχαιοποιημένο ανεξάρτητο seed υπό `std`, fallback seed `0` υπό `no_std`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (διαθέσιμα με `std`, υποστηρίζουν `new()` και `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (με την ενεργοποίηση του `std`, παρέχονται βάσει `hashbrown`, υποστηρίζοντας `new()` και `with_capacity(cap)`)
 
 ### Module ρητού σπόρου
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### Εφεδρικό καθαρού λογισμικού και διεπαφή C
 
 - `ihash::cpu` (απαιτεί feature `cpu`): αντικατοπτρίζει όλες τις συναρτήσεις του root module, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (απαιτεί `std`, κοινοποιεί `HashMapExt` / `HashSetExt` του root module) και το submodule `cpu::seed`, παρέχοντας entry points `*_with_level`, `with_level` και `from_root_with_level` με καθορισμένο `fearless_simd::Level` για ελεύθερες συναρτήσεις, `Stream`, `IHasher`, `IBuildHasher` και seeded collection constructors.
-- `ihash::c` (απαιτεί feature `c`): εξαγωγεί C ABI symbols σύμφωνους με το header [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` και αντίστοιχες `*_seed` entries), με δυνατότητα build static library μέσω `cargo rustc -p ihash --release --features c --crate-type staticlib`.
+- `ihash::c` (απαιτεί το feature `c`): εξάγει σύμβολα C ABI συνεπή με το αρχείο κεφαλίδας [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` και τις αντίστοιχες εισόδους `*_seed`). Είναι δυνατόν να εκτελεστεί `cargo rustc -p ihash --release --features c --crate-type staticlib` για δημιουργία στατικής βιβλιοθήκης.
 
 ## Διακόπτες χαρακτηριστικών
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - Δίγλωσση AES fusion: σε compile time, `AesMode` διακρίνει `PreXor` (`aarch64` native `aese + aesmc` macro fusion & scalar T-table) από `PostXor` (`x86` / `x86_64` native `aesenc` / `aesenclast`) XOR fusion order, χωρίς επιπλέον XOR instructions στο hot loop.
 - Static inlining & runtime dispatch: υπό `std`, on-demand dispatch σε `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` ή scalar T-table· `x86` / `x86_64` με compile-time `+aes,+sse2`: `0..=128 B` άμεση inlining, `> 128 B` runtime probing αυτόματη upgrade σε wider backend.
-- Διανυσματική υλοποίηση αποκλειστικά σε λογισμικό ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): για `<= 128 B` χρησιμοποιείται βαθμωτό T-table 4×1 KiB με στοίχιση 64 byte ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs))· για `129..=2048 B` χρησιμοποιείται κατάτμηση σε λωρίδες 4 / 8 δρόμων· για `> 2048 B`, ανά παρτίδα 32 ομάδων διπλών λωρίδων, γίνεται επιτόπου περιστροφή σε 4 ομάδες τμημάτων κατάστασης 64B και προώθηση 16 δρόμων κατάστασης ώστε να εξαλειφθεί η υπερχείλιση καταχωρητών· για `>= 64 B` η ροϊκή έξοδος χρησιμοποιεί παράλληλο SIMD CTR 3 γύρων σε 4 μπλοκ· με βάση το [fearless_simd](https://docs.rs/fearless_simd) γίνεται δρομολόγηση χωρίς υπό όρους μεταγλώττιση ανά πλατφόρμα, τα υποσυστήματα αναζήτησης πίνακα ευρέων byte (NEON `TBL4`, AVX-512, WASM) χρησιμοποιούν S-box πλήρους πίνακα, τα AVX2 / SSE4.2 χρησιμοποιούν αναζήτηση πίνακα πύργου σύνθετου σώματος `GF((2^4)^2)`, και όταν δεν υπάρχει hardware byte shuffle γίνεται αυτόματα επιστροφή στο βαθμωτό T-table· το αποτέλεσμα είναι bit-προς-bit ίδιο.
+- Καθαρά λογισμικός διανυσματικός υπολογισμός ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): για `<= 128 B`, χρησιμοποιείται T-table scalar 4×1 KiB με ευθυγράμμιση 64 byte ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs))· για `129..=2048 B`, εφαρμόζεται ταινιοειδής διαχωρισμός σε 4 / 8 διαδρομές· για `> 2048 B`, κάθε παρτίδα 32 ομάδων διπλών ταινιών προωθεί επιτόπου 16 διαδρομές καταστάσεων μέσω κυκλικής περιστροφής 4 ομάδων τμημάτων κατάστασης 64 B, εξαλείφοντας την υπερχείλιση καταχωρητών· για ροή `>= 64 B`, χρησιμοποιούνται 4 παράλληλα μπλοκ και 3 γύροι SIMD CTR· κατανομή χωρίς όρους προγραμματισμού κατά πλατφόρμα μέσω [fearless_simd](https://docs.rs/fearless_simd): τα back-end αναζήτησης πίνακα ευρέος byte (NEON `TBL4`, AVX-512, WASM) χρησιμοποιούν πλήρη S-box, ενώ τα AVX2 / SSE4.2 εφαρμόζουν πυραμιδική αναζήτηση πίνακα σύνθετου πεδίου `GF((2^4)^2)`. Σε περίπτωση απουσίας υλικής αναδιάταξης byte, γίνεται αυτόματη επαναφορά στην scalar T-table, με bit-ίσα αποτελέσματα.
 
 ### Hash table state και seed isolation
 
 `IHasher` συμπιέζει streaming state σε ένα 8-byte `u64`: fixed-length integers & `0..=64 B` slice writes μέσω 64×64→128-bit folding multiplication fast path, `> 64 B` slice writes fallback στην κύρια AES 64-bit path (128-bit output `finish_u128` κάνει επιπλέον folding multiplication για τα upper 64 bits).
 
-Με `std` ενεργό, `IBuildHasher::default()` εκτελεί lock-free βήματα χρυσής αναλογίας από thread-local `RandomState`-initialized seed slots και παράγει μέσω πτυχωσής ανεξάρτητα seeds ανά πίνακα, διατηρώντας state footprint 8 bytes ενώ προστατεύει από hash flooding δια-κλειδιών/δια-πινάκων (tests σύγκρισης βλ. [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Όταν ενεργοποιείται το `std`, το `IBuildHasher::default()` εκτελεί βήμα χρυσής αναλογίας χωρίς αποκλεισμούς από τη θέση σπόρου που αρχικοποιείται από το thread-local `RandomState` και διπλώνει ώστε να προκύπτει ξεχωριστό σπόρο ανά πίνακα, διατηρώντας ταυτόχρονα όγκο κατάστασης 8 byte και αντιμετωπίζοντας πλημμύρες hash διακλειδιών/διαπινάκων (συγκριτικές δοκιμές στο [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

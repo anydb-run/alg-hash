@@ -11,13 +11,13 @@
 
 `ihash` خلاصه‌های سازگار با پیشوند ۳۲ / ۶۴ / ۱۲۸ / ۲۵۶ بیتی، جریان کلید نشانه‌ای با طول دلخواه و وضعیت جدول هش ۸ بایتی را فراهم می‌کند.
 
-خروجی بین `x86_64`، `x86`، `aarch64`، پشتیبان درونی T-table اسکالری ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) و برداری نرم‌افزاری خالص CPU ([fearless_simd](https://docs.rs/fearless_simd)) بیت‌به‌بیت یکسان است؛ پشتیبانی از `#![no_std]` و خروجی C ABI فراهم شده است.
+خروجی در میان `x86_64`، `x86`، `aarch64`، پشتیبان T-table اسکالر داخلی ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) و بردارهای نرم‌افزاری خالص CPU ([fearless_simd](https://docs.rs/fearless_simd)) از نظر بیتی برابر است و از `#![no_std]` و صدور C ABI پشتیبانی می‌کند.
 
 ${ ./bench/overview.md }
 
 ## استفاده
 
-کد نمونه کامل را در [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) بیابید؛ دستور اجرا:
+کد نمونهٔ کامل را در [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) ببینید؛ دستور اجرا:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`، `Stream::from_root(root)`، `root()`، `position()`، `seek(pos)`، `fill(out)`، `xor_keystream(buf)`؛ هنگام فعال بودن `std`، `std::io::Read` را پیاده‌سازی می‌کند
 - `IHasher`: `new()`، `finish_u128()`، پیاده‌سازی `core::hash::Hasher`
 - `IBuildHasher`: `new()`، `default()` (در `std`، بذر تصادفی مستقل برای هر رشته؛ در `no_std`، بذر پیش‌فرض `0`)
-- `HashMap<K, V>`، `HashSet<T>`، `HashMapExt`، `HashSetExt` (در صورت فعال بودن `std` در دسترس هستند و از `new()` و `with_capacity(cap)` پشتیبانی می‌کنند)
+- `HashMap<K, V>`، `HashSet<T>`، `Entry`، `OccupiedEntry`، `VacantEntry`، `HashMapExt` و `HashSetExt` (در صورت فعال‌سازی `std` بر پایهٔ `hashbrown` ارائه می‌شوند و از `new()` و `with_capacity(cap)` پشتیبانی می‌کنند)
 
 ### ماژول دانه صریح
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### پشتیبان صرفاً نرم‌افزاری و رابط C
 
 - `ihash::cpu` (نیازمند ویژگی `cpu`): تمام توابع ماژول ریشه، `Stream`، `IHasher`، `IBuildHasher`، `HashMap` / `HashSet` (نیازمند `std`، با اشتراک‌گذاری `HashMapExt` / `HashSetExt` ماژول ریشه) و زیرماژول `cpu::seed` را بازتاب می‌دهد و برای توابع آزاد، `Stream`، `IHasher`، `IBuildHasher` و ساخت مجموعه‌های بذر‌دار، ورودی‌های `*_with_level`، `with_level` و `from_root_with_level` با تعیین `fearless_simd::Level` فراهم می‌کند.
-- `ihash::c` (نیازمند ویژگی `c`): نمادهای C ABI را مطابق سربرگ [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) خروجی می‌دهد (`ihash_hash32`، `ihash_hash64`، `ihash_hash128`، `ihash_hash128_out`، `ihash_hash256`، `ihash_hash_xof`، `ihash_xor_stream` و ورودی‌های متناظر `*_seed`)؛ می‌توان با اجرای `cargo rustc -p ihash --release --features c --crate-type staticlib` کتابخانهٔ ایستا بسازد.
+- `ihash::c` (نیازمند ویژگی `c`): نمادهای C ABI منطبق با سرآیند [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) را صادر می‌کند (`ihash_hash32`، `ihash_hash64`، `ihash_hash128`، `ihash_hash128_out`، `ihash_hash256`، `ihash_hash_xof`، `ihash_xor_stream` و ورودی‌های متناظر `*_seed`)؛ برای ساخت کتابخانهٔ استاتیک می‌توان `cargo rustc -p ihash --release --features c --crate-type staticlib` را اجرا کرد.
 
 ## سوئیچ‌های ویژگی
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - ترکیب AES دو معنایی: در زمان کامپایل، `AesMode` ترتیب ترکیب XOR را متمایز می‌کند: `PreXor` (ترکیب مکرو `aese + aesmc` بومی `aarch64` و T-table اسکالری) در مقابل `PostXor` (`aesenc` / `aesenclast` بومی `x86` / `x86_64`)؛ حلقهٔ داغ هیچ دستور XOR اضافی را وارد نمی‌کند.
 - درون‌خطی‌سازی ایستا و اعزام زمان اجرا: در `std` بر اساس نیاز به `AVX-512F + VAES`، `AVX2 + VAES`، `AVX + AES`، `SSE2 + AES`، `ARMv8 AES + NEON` یا T-table اسکالری اعزام می‌شود؛ هنگامی که در زمان کامپایل `x86` / `x86_64`، `+aes,+sse2` فعال است، `0..=128 B` مستقیماً درون‌خطی می‌شود و `> 128 B` همچنان با اکتشافی زمان اجرا به‌صورت خودکار به بک‌اند عرضی‌تر ارتقا می‌یابد.
-- وکتورهای نرم‌افزاری خالص ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` از T-table اسکالر ۴×۱ KiB با هم‌ترازی ۶۴ بایتی ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) استفاده می‌شود؛ `129..=2048 B` از بلوک‌بندی نوار ۴ / ۸ مسیره بهره می‌برد، `> 2048 B` به ازای هر دسته ۳۲ گروه نوار دوقلو، برش‌های ۴ گروهی ۶۴B وضعیت را به‌شکل جایگاهی چرخشی ۱۶ مسیره پیش می‌راند تا سرریز ثبت را برطرف کند؛ `>= 64 B` خروجی پرتی از ۴ بلوک موازی و ۳ دور CTR SIMD می‌گذرد؛ مبتنی بر [fearless_simd](https://docs.rs/fearless_simd) بدون هیچ شرط‌بندی پلتفرمی در زمان کامپایل؛ بک‌اند جستجوی بایت پهن (NEON `TBL4`، AVX-512، WASM) از جدول کامل S-box استفاده می‌کند، AVX2 / SSE4.2 از جستجوی جدولی هرمی در ناحیه ترکیبی `GF((2^4)^2)` بهره می‌برند، و در نبود Reorder سخت‌افزاری بایت، به‌صورت خودکار به T-table اسکالر بازمی‌گردد؛ نتایج بیت‌به‌بیت یکسان هستند.
+- بردارهای نرم‌افزاری خالص ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): برای `<= 128 B` از T-table اسکالر 4×1 KiB با هم‌ترازی 64 بایتی استفاده می‌شود ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs))؛ برای `129..=2048 B` از تقسیم‌بندی نواری 4/8‌مسیره بهره گرفته می‌شود؛ برای `> 2048 B`، در هر دسته 32 گروه دو‌نواری، 4 برشِ حالت 64B را درون‌جا چرخانده و 16 حالت مسیره را پیش می‌برد تا سرریز رجیستر را از بین ببرد؛ برای خروجی جریان‌ای `>= 64 B`، 4 بلوک به‌صورت موازی طی 3 نوبت SIMD CTR اجرا می‌شوند. بر پایهٔ [fearless_simd](https://docs.rs/fearless_simd)، توزیع بدون هیچ شرط‌بندی پلتفرمی انجام می‌شود: بک‌اند جست‌وجوی جدول بایت‌های پهن (NEON `TBL4`، AVX-512، WASM) از S-box تمام‌جدول استفاده می‌کند؛ AVX2 / SSE4.2 از جست‌وجوی جدول هرمی در میدان مرکب `GF((2^4)^2)` بهره می‌گیرند؛ و در نبود جابه‌جایی بایتی سخت‌افزاری، به‌طور خودکار به T-table اسکالر بازمی‌گردد؛ نتایج از نظر بیتی یکسان‌اند.
 
 ### حالت جدول هش و عایق‌سازی بذر
 
 `IHasher` حالت جریان را به یک `u64` 8 بایتی فشرده می‌کند: نوشتن اعداد صحیح طول ثابت و اسلایس‌های `0..=64 B` از مسیر سریع تاشدنی‌ضربی 64×64→128 بیتی عبور می‌کنند؛ نوشتن اسلایس‌های `> 64 B` به مسیر اصلی AES 64 بیتی بازمی‌گردد (خروجی 128 بیتی `finish_u128` یک تاشدنی‌ضرب مجدد بر حالت انجام و 64 بیت بالاتر را تولید می‌کند).
 
-در حالت `std`، `IBuildHasher::default()` از اسلات بذرِ راه‌اندازی‌شده با `RandomState` محلی رشته، گام‌برداری نسبت طلایی بدون قفل را اجرا و بذر مستقل هر جدول را تاشده و استخراج می‌کند، در حالی که حجم 8 بایتی حالت را حفظ و از سیل هش بین‌کلید/بین‌جدولی مقابله می‌کند (آزمون مقایسه‌ای در [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+در صورت فعال‌سازی `std`، `IBuildHasher::default()` از اسلات بذرِ مقدمات‌شده با `RandomState` محلیِ رشته‌ای، گامِ طلایی بدون قفل اجرا کرده و بذرهای مستقل هر جدول را مشتق و جمع‌بندی می‌کند؛ بدین‌ترتیب با حفظ حجم 8 بایتی حالت، از هجوم هشیِ میان کلیدها و جداول جلوگیری می‌شود (آزمایشِ تطبیقی در [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

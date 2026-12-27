@@ -11,13 +11,13 @@ AES round function အခြေခံ cross-platform non-cryptographic hash libr
 
 `ihash` သည် 32 / 64 / 128 / 256 ဘစ် prefix ကိုက်ညီမှုရှိသော digest များ၊ အလျားမဟုတ်မည်သည့် stream cipher keystream နှင့် 8 ဘိုက် hash table state တို့ကို ပံ့ပိုးပေးသည်။
 
-Output သည် `x86_64`၊ `x86`၊ `aarch64`၊ built-in scalar T-table fallback ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) နှင့် pure CPU software vector ([fearless_simd](https://docs.rs/fearless_simd)) တို့အကြား bit-level equivalent ဖြစ်ပြီး၊ `#![no_std]` နှင့် C ABI export ကို support လုပ်ထားသည်။
+`x86_64`၊ `x86`၊ `aarch64`၊ embedded scalar T-table fallback ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) နှင့် pure CPU software vector ([fearless_simd](https://docs.rs/fearless_simd)) တို့ကြားတွင် bit-wise အတူတကွဖြစ်ပြီး၊ `#![no_std]` နှင့် C ABI export ကို support လုပ်သည်။
 
 ${ ./bench/overview.md }
 
 ## အသုံးပြုခြင်း
 
-အပြည့်အစုံ နမူနာကုဒ်ကို [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) တွင် ကြည့်ပါ၊ လည်ပတ်ရန် command：
+ပြည့်စုံသော sample code ကို [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) တွင်ကြည့်ရှုနိုင်ပြီး၊ run လုပ်မည့် command မှာ -
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)` — `std` ကို enable လုပ်ထားပါက `std::io::Read` ကို implement လုပ်သည်
 - `IHasher`：`new()`၊ `finish_u128()`၊ `core::hash::Hasher` ကို အကောင်အထည်ဖော်သည်
 - `IBuildHasher`: `new()`၊ `default()` (`std` အောက်တွင် thread-specific random independent seed၊ `no_std` အောက်တွင် seed `0` fallback)
-- `HashMap<K, V>`၊ `HashSet<T>`၊ `HashMapExt`၊ `HashSetExt` (`std` enable လုပ်ထားပါက provide လုပ်ပြီး၊ `new()` နှင့် `with_capacity(cap)` ကို support လုပ်ထားသည်)
+- `HashMap<K, V>`၊ `HashSet<T>`၊ `Entry`၊ `OccupiedEntry`၊ `VacantEntry`၊ `HashMapExt`၊ `HashSetExt` (`std` ကို enable လုပ်ထားချိန်တွင် `hashbrown` အပေါ်အခြေခံ၍ provide လုပ်ပြီး၊ `new()` နှင့် `with_capacity(cap)` ကို support လုပ်သည်)
 
 ### သေသပ်သပ်ပြု seed module
 
@@ -127,7 +127,7 @@ Fixed `u64` seed ပေးလိုပါက `ihash::seed` အောက်ရှ
 ### pure software fallback နှင့် C interface
 
 - `ihash::cpu` (feature `cpu` လိုအပ်သည်): root module မှ functions အားလုံး၊ `Stream`၊ `IHasher`၊ `IBuildHasher`၊ `HashMap` / `HashSet` (feature `std` လိုအပ်သည်၊ root module ၏ `HashMapExt` / `HashSetExt` ကို shared use လုပ်သည်) နှင့် `cpu::seed` submodule များကို mirror လုပ်ပြီး၊ free functions၊ `Stream`၊ `IHasher`၊ `IBuildHasher` နှင့် seeded collection constructors အတွက် `fearless_simd::Level` ကို specify လုပ်သော `*_with_level`၊ `with_level` နှင့် `from_root_with_level` entry points များကို provide လုပ်သည်။
-- `ihash::c` (feature `c` လိုအပ်သည်): header file [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) နှင့် match လုပ်သော C ABI symbols များကို export လုပ်သည် (`ihash_hash32`၊ `ihash_hash64`၊ `ihash_hash128`၊ `ihash_hash128_out`၊ `ihash_hash256`၊ `ihash_hash_xof`၊ `ihash_xor_stream` နှင့် corresponding `*_seed` entry points များ)၊ static library ကို build လုပ်ရန် `cargo rustc -p ihash --release --features c --crate-type staticlib` ကို execute လုပ်နိုင်သည်။
+- `ihash::c` (`c` feature လိုအပ်သည်)：header file [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) နှင့်အညီဖြစ်သော C ABI symbols (`ihash_hash32`၊ `ihash_hash64`၊ `ihash_hash128`၊ `ihash_hash128_out`၊ `ihash_hash256`၊ `ihash_hash_xof`၊ `ihash_xor_stream` နှင့်သက်ဆိုင်သော `*_seed` entries) ကို export လုပ်ပြီး၊ `cargo rustc -p ihash --release --features c --crate-type staticlib` ကို run လုပ်ခြင်းဖြင့် static library ကို build လုပ်နိုင်သည်။
 
 ## feature switch
 
@@ -247,12 +247,12 @@ Compile-time တွင် fixed master seed ကို `SplitMix64` ဖြင့�
 
 - Dual-semantics AES fusion: compile-time `AesMode` ဖြင့် `PreXor` (`aarch64` native `aese + aesmc` macro fusion and scalar T-table) နှင့် `PostXor` (`x86` / `x86_64` native `aesenc` / `aesenclast`) XOR fusion ordering ကို distinguish လုပ်ထားပြီး၊ hot loop တွင် extra XOR instructions မပါဝင်ပါ။
 - Static inlining & runtime dispatch: `std` အောက်တွင် `AVX-512F + VAES`၊ `AVX2 + VAES`၊ `AVX + AES`၊ `SSE2 + AES`၊ `ARMv8 AES + NEON` သို့မဟုတ် scalar T-table သို့ as needed dispatch လုပ်သည်; `x86` / `x86_64` compile-time `+aes,+sse2` enable လုပ်ထားပါက `0..=128 B` သည် directly inline ဖြစ်ပြီး၊ `> 128 B` သည် runtime detection ဖြင့် wider backends သို့ auto-upgrade ဖြစ်သည်။
-- ဆော့ဖ်ဝဲ vector သက်သက်（[ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)）：`<= 128 B` သည် 64-byte aligned 4×1 KiB scalar T-table（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）ကို အသုံးပြုသည်；`129..=2048 B` သည် 4 / 8-way striped blocking ကို အသုံးပြုသည်၊ `> 2048 B` သည် batch တစ်ခုလျှင် 32 အုပ်စု double-stripe အနေဖြင့် 4 အုပ်စု 64B state slice များပေါ်တွင် in-place လှည့်ကာ 16-way state ကို တွန်းအားပေးပြီး register spill ကို ဖယ်ရှားသည်；`>= 64 B` streaming output သည် block 4 ခု parallel 3-round SIMD CTR ကို အသုံးပြုသည်；[fearless_simd](https://docs.rs/fearless_simd) အပေါ် အခြေခံပြီး platform conditional compilation dispatch မလိုဘဲ wide-byte lookup backend（NEON `TBL4`၊ AVX-512၊ WASM）သည် full-table S-box ကို အသုံးပြုသည်၊ AVX2 / SSE4.2 သည် `GF((2^4)^2)` composite-field tower lookup ကို အသုံးပြုသည်၊ hardware byte shuffle မရှိပါက scalar T-table သို့ အလိုအလျောက် ပြန်ဆုတ်ပြီး ရလဒ်သည် bit-by-bit တူညီသည်။
+- Pure software vector ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu))：`<= 128 B` မှာ 64-byte aligned 4×1 KiB scalar T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ကိုသုံးပြီး၊ `129..=2048 B` မှာ 4 / 8-way striped chunking ကိုသုံးပြီး၊ `> 2048 B` မှာ batch ละ 32 groups double stripe လုပ်ကာ 4 sets of 64B state slices ကို in-place rotate လုပ်ပြီး 16-way state ကို advance လုပ်သည် (register overflow ကို prevent လုပ်ရန်)၊ `>= 64 B` streaming output မှာ 4 blocks parallel 3-round SIMD CTR ကိုသုံးသည်။ [fearless_simd](https://docs.rs/fearless_simd) အပေါ်အခြေခံ၍ zero platform conditional compilation dispatch ဖြစ်ပြီး၊ wide-byte lookup backend (NEON `TBL4`၊ AVX-512၊ WASM) မှာ full-table S-box ကိုသုံးပြီး၊ AVX2 / SSE4.2 မှာ `GF((2^4)^2)` composite domain tower lookup ကိုသုံးသည်၊ hardware byte shuffle မရှိချိန်တွင် scalar T-table သို့ auto-fallback လုပ်ပြီး၊ outcome တွင်း bit-wise အတူတကွဖြစ်သည်။
 
 ### Hash table state နှင့် seed isolation
 
 `IHasher` သည် streaming state ကို single 8-byte `u64` အဖြစ် compress လုပ်သည်: fixed-size integers နှင့် `0..=64 B` slice writes သည် 64×64→128-bit folding multiplication fast path ကို use လုပ်ပြီး၊ `> 64 B` slice writes သည် main AES 64-bit path သို့ fallback လုပ်သည် (128-bit output `finish_u128` သည် state အပေါ် extra folding multiplication တစ်ကြိမ် ပြုလုပ်၍ upper 64 bits ကို generate လုပ်သည်)။
 
-`std` enable လုပ်ထားပါက၊ `IBuildHasher::default()` သည် thread-local `RandomState` initialized seed slots မှ lock-free golden-ratio stepping ကို execute လုပ်ပြီး၊ fold-derive လုပ်သော per-table independent seeds များကို generate လုပ်ကာ၊ 8-byte state size ကို maintain လုပ်စဉ် cross-key/cross-table hash flooding ကို resist လုပ်သည် (adversarial tests အတွက် [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) ကို ကြည့်ပါ)။
+`std` ကို enable လုပ်ထားချိန်တွင်၊ `IBuildHasher::default()` သည် thread-local `RandomState` မှ initialize လုပ်ထားသော seed slot မှနေ lock-free golden ratio stepping ကို run လုပ်ပြီး fold လုပ်ကာ table ละ independent seed ကို derive လုပ်သည်၊ 8-byte state size ကို preserve လုပ်ထားရင်း cross-key/cross-table hash flooding ကို resist လုပ်သည် (control test ကို [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) တွင်ကြည့်ရှုနိုင်သည်)။
 
 ${ ./bench/detail.md }

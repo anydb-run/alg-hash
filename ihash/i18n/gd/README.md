@@ -11,13 +11,13 @@ Bidh hasadh coitcheann neo-chrioptach gu tric a' cur aghaidh air dà sheòrsa de
 
 Tha `ihash` a' tabhann geàrr-chunntasan co-chòrdail le ro-leasachan 32 / 64 / 128 / 256 bit, sruth iuchair sruthach de dh'fhaid sam bith, agus staid clàr-hasaidh 8 byte。
 
-Tha an toradh co-ionann bitwise eadar `x86_64`, `x86`, `aarch64`, an cùl-taic T-table scalar a-staigh ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) agus vector bog CPU fìor-ghlan ([fearless_simd](https://docs.rs/fearless_simd)), agus tha e a' toirt taic do `#![no_std]` agus do às-mhalairt C ABI.
+Tha an toradh co-ionann bhìot gu bhìot eadar `x86_64`, `x86`, `aarch64`, an taic-chùl T-table scalar a th' air a bhruadh a-steach ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) agus am vectar bathar-bog CPU glan ([fearless_simd](https://docs.rs/fearless_simd)); tha e a' toirt taic do `#![no_std]` agus do às-mhalairt C ABI.
 
 ${ ./bench/overview.md }
 
 ## Cleachdadh
 
-Faighinn còd easpluair slàn ann an [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), àithne ruith:
+Faicear an còd-eisimpleir slàn ann an [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); 's e an t-òrdugh ruith:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Carson a dh'fheumas seo a bhith air a chomasachadh?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, a' cur an gnìomh `std::io::Read` nuair a tha `std` air a chur an gnìomh
 - `IHasher`: `new()`, `finish_u128()`, a' cur an gnìomh `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (fo `std` tha sìol nasg aon-ghinneach airson gach snàithlean; fo `no_std` tha sìol cùl `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (air an cur ris fo `std`, a' toirt taic do `new()` agus `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (nuair a tha `std` air a chur an comas, tha iad stèidhichte air `hashbrown` agus a' toirt taic do `new()` agus `with_capacity(cap)`)
 
 ### Modal le sìol follaiseach
 
@@ -127,7 +127,7 @@ Nuair a thèid sìol `u64` seasmhach a phasadh, gairm an fhuincsean co-fhreagarr
 ### Cùl-taic bathar-bog fìor agus eadar-aghaidh C
 
 - `ihash::cpu` (feart `cpu` a dhìth): a' dearbhadh gach fuincsean sa mheadhan freumh, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (feart `std` a dhìth, a' roinn `HashMapExt` / `HashSetExt` sa mheadhan freumh) agus fo-mheadhan `cpu::seed`, agus a' toirt a-steach `*_with_level`, `with_level` agus `from_root_with_level` airson `fearless_simd::Level` sònraichte do fhuincseanan saor, `Stream`, `IHasher`, `IBuildHasher` agus togail chruinneachaidh le sìol.
-- `ihash::c` (feart `c` a dhìth): a' toirt a-mach comharran C ABI a tha a' freagairt ris a' chiad-facal [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` agus a' co-fhreagairt `*_seed` a-steach-gnèithean), faodar `cargo rustc -p ihash --release --features c --crate-type staticlib` a chur an gnìomh airson leabhar staitigeach a thogail.
+- `ihash::c` (feumar an feart `c`): tha e a' toirt a-mach shoidhnichean C ABI a tha co-ionann ris na shoidhnichean san fhaidhle-cinn [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` agus na h-ionadan-àire `*_seed` co-fhreagarrach); faodar leabhar statigeach a thogail le `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Bratagan feart
 
@@ -247,12 +247,12 @@ Tha `hash_xof` agus `Stream` a' gabhail 32 bhiotaig toraidh `hash256` mar nòd f
 
 - AES dà-shèmantach: aig àm co-chur, a' roinn `AesMode` eadar `PreXor` (fùiseachd mheacra tùsail `aese + aesmc` `aarch64` agus T-table scalar) agus `PostXor` (fùiseachd mheacra tùsail `aesenc` / `aesenclast` `x86` / `x86_64`) eadar-dhealachd fùiseachd xor, gun stiùiridhean xor a bharrachd ann an lùb-theas.
 - Cur-a-steach stèidheach is sgaoileadh aig àm ruith: fo `std`, a' sgaoileadh rèiteach gu `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` no T-table scalar; aig `x86` / `x86_64` nuair a tha `+aes,+sse2` air a chomasachadh aig àm co-chur, `0..=128 B` a' cur a-steach gu dìreach, `> 128 B` a' leantainn a' dleastanas fèin-ghluasadach gu cùl-taic nas leudaiche aig àm ruith.
-- Slighe vector bathar-bog a-mhàin ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): bidh `<= 128 B` a’ cleachdadh T-table scalar 4×1 KiB a tha co-thaobhach ri 64 byte ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); bidh `129..=2048 B` a’ cleachdadh blocadh stiallach 4 / 8-shlighe; airson `> 2048 B`, bidh 32 seata de dhà-stiall sa bhaidse a’ cuairteachadh gu h-in-àite thairis air 4 seata de shlisichean stàite 64B gus 16-shlighe de stàit a thoirt air adhart, gus cur-thar nan clàran a chur às; bidh `>= 64 B` a’ cleachdadh toradh sruthach le 4 bloca co-shìnte agus 3 cuairt de SIMD CTR; stèidhichte air [fearless_simd](https://docs.rs/fearless_simd), le dispatch gun chumhachan-cruinneachaidh àrd-ùrlair, bidh am backend lorg clàir byte farsaing (NEON `TBL4`, AVX-512, WASM) a’ cleachdadh S-box làn-chlàir, bidh AVX2 / SSE4.2 a’ cleachdadh lorg clàir tùir achaidh cho-mheasgaichte `GF((2^4)^2)`, agus nuair nach eil sgaoileadh byte bathar-cruaidh ann bidh e gu fèin-obrachail a’ tilleadh gu T-table scalar; tha an toradh co-ionann bit-for-bit.
+- Vectar bathar-bog glan ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): airson `<= 128 B`, cleachdar T-table scalar 4×1 KiB le co-thaobhadh 64-bhìot ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); airson `129..=2048 B`, cleachdar bloighean stiallach 4 / 8-rathad; airson `> 2048 B`, thèid 4 bhuidheann de 64B de staid a chur ann an cuairt gu h-ionadail le 32 grùpa de dhà stiall gach turas, gus 16-rathad staid a bhrùghadh a-rèir gach turas gus sàrachadh clàr-a-steach a sheachnadh; airson toradh sruthach `>= 64 B`, cleachdar 4 bhloighean co-shìnte ann an 3 chuairt SIMD CTR; stèidhichte air [fearless_simd](https://docs.rs/fearless_simd), tha sgaoileadh co-dhùnaidh gun chumha àrd-ùrlair: bidh cùl-taice clàraich-bhìot farsaing (NEON `TBL4`, AVX-512, WASM) a' cleachdadh S-box làn-chlàir, AVX2 / SSE4.2 a' cleachdadh clàr-taice teirbhichte sa roinn cho-cheangailte `GF((2^4)^2)`, agus nuair nach eil atharrachadh bhìot cruaig-eagaireach ann, thèid tilleadh gu T-table scalar gu fèin-obrachail, le toraidhean co-ionann bhìot gu bhìot.
 
 ### Staid hash-taibhle is eagrachadh sìol
 
 Tha `IHasher` a' còmhdach staid sreathach gu aon `u64` 8 bhiotaig: sgrìobhadh slàn-àireamh fhad seasmhach is slice `0..=64 B` a' gabhail slighe luath iomaireadh lùbadh 64×64->128 bit; sgrìobhadh slice `> 64 B` a' tilleadh gu prìomh shligh AES 64-bit (toradh 128-bit `finish_u128` a' dèanamh iomaireadh lùbadh a-rithist air a' mhodh a thoirt a-mach 64 bit àrd).
 
-Nuair a tha `std` air a chomasachadh, bidh `IBuildHasher::default()` a' tòiseachadh bho shlata sìol a chaidh a thòiseachadh bho `RandomState` farsaing-dhàite agus a' cur an gnìomh ceum eadar-gholden gun chriomag agus a' lùbadh sìol aon-ghinneach airson gach taibhle, a' cumail staid 8-bhiotaig fhad 's a tha e a' seachnadh tosgaich hash eadar-iuchr/eadar-taibhle (faic deuchainn coimeas [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Nuair a tha `std` air a chur an comas, bidh `IBuildHasher::default()` a' ruith ceum reul-chumhachd gun ghlas bho shlocan-sèididh air an toiseachadh le `RandomState` ionadail do-ghleus, agus a' cruthachadh sèididhean neo-eisimeileach airson gach clàr; fhad 's a chumas e meud staid 8 bhìot, bidh e a' cur an aghaidh tuiltean hasa thar ioma-chnatan agus ioma-chlàran (faicear deuchainn-chomparaidh ann an [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

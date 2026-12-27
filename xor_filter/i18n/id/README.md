@@ -30,6 +30,18 @@ Tidak bergantung pada `std`, hanya menggunakan `alloc`. Filter tidak self-descri
 
 <!-- BENCH:END -->
 
+### Perbandingan Akselerasi Vektor Lintas Platform
+
+Uji langsung di Apple M2 Max menggunakan `cargo +nightly bench -p xor_filter --bench simd` (262144 kunci, 100.000 kueri; hasil semua jalur vektor dan skalar sepenuhnya identik):
+
+- `FastLocalBloom` saat cocok: skalar 197.35 M kueri/s, vektor 368.69 M kueri/s, batch 405.07 M kueri/s
+- `FastLocalBloom` saat tidak cocok: skalar 72.76 M kueri/s, vektor 379.43 M kueri/s, batch 429.46 M kueri/s
+- `Ribbon` 7 bit saat cocok: skalar 22.09 M kueri/s, vektor 93.79 M kueri/s, batch 110.89 M kueri/s
+- `Ribbon` 7 bit saat tidak cocok: skalar 22.57 M kueri/s, vektor 93.92 M kueri/s, batch 112.53 M kueri/s
+- `Ribbon` 8 bit saat cocok: skalar 26.56 M kueri/s, vektor 175.78 M kueri/s, batch 247.82 M kueri/s
+- `Ribbon` 8 bit saat tidak cocok: skalar 26.70 M kueri/s, vektor 175.50 M kueri/s, batch 253.93 M kueri/s
+- `Bf8` deteksi batch: saat cocok 1046.87 M kueri/s, saat tidak cocok 982.24 M kueri/s
+
 "Pre-hash" berarti input sudah berupa `u64` dari `ihash::hash64`, filter hanya melakukan satu kali rotasi bit berdasarkan seed, tidak menghitung hash lengkap. Saat membandingkan dengan `xorf` dan `xorfilter-rs`, lihat baris ini, ketiganya hanya menguji filter itu sendiri. "ihash key" mencakup biaya hash untuk setiap key, merepresentasikan waktu end-to-end dari byte key mentah masuk ke filter.
 
 Jalur query untuk setiap key menggunakan 3 bacaan fingerprint, 3 operasi XOR, dan 1 perbandingan secara tetap, tanpa percabangan. Query batch 4-lane menginterleaving 12 bacaan, partisi kecil yang berada di L1 sekitar 10% lebih cepat dibanding query per-item.
@@ -91,6 +103,7 @@ Key yang sama saat menulis dan query harus menggunakan fungsi hash yang sama. An
 - `Bf8::from_sorted_hashes(&hashes)`: membutuhkan urutan strictly increasing, menghemat sortir dan copy, cocok untuk hash yang sudah terurut di tahap build SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: merekonstruksi filter owned dari deskriptor dan fingerprint yang dimiliki caller. Caller harus memvalidasi crc32 dan panjang eksternal terlebih dahulu.
 - `Scratch::with_capacity(key_n)`: memesan buffer sementara yang dapat di-reuse. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` mereuse buffer yang sama, menghindari alokasi ulang array peeling untuk setiap partisi. Buffer tidak di-serialize, array build murni sekitar 26 B/key, termasuk buffer hash sekitar 34 B/key.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (atau `with_key_count_and_bits`): pembangun filter Bloom berbasis blok dengan penyelarasan 64 byte untuk konstruksi satu kali lewat secara streaming; `push_hash` langsung mengatur bit tanpa menyimpan cache array hash penuh, `finish()` mengembalikan `None` saat input kosong, dan `byte_len_for_keys` dapat digunakan untuk memperkirakan jumlah byte alokasi di muka.
 
 ### Query
 
@@ -147,4 +160,4 @@ Build Binary Fuse dapat gagal pada input ekstrem, mengembalikan `Error::BuildFai
 
 Kerusakan konten fingerprint tidak dapat dideteksi melalui validasi layout. Sisi pembaca harus memvalidasi crc32 eksternal terlebih dahulu, lalu memanggil `Ref::from_parts`; melompati validasi dapat menyebabkan key yang ada salah diklasifikasikan sebagai tidak ada. Layout tidak konsisten mengembalikan `Error::InvalidLayout` atau `Error::LengthMismatch`.
 
-Implementasi bergantung pada [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror), dan [ihash](https://crates.io/crates/ihash), semuanya dapat digunakan di `no_std`.
+Implementasi ini bergantung pada [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror), dan [ihash](https://crates.io/crates/ihash), yang semuanya dapat digunakan dalam `no_std`. Saat fitur `std` diaktifkan, `FastLocalBloom`, `FastBloom`, dan `Ribbon` secara otomatis mengaktifkan akselerasi vektor lintas platform melalui `fearless_simd`; jika tidak diaktifkan, implementasi akan beralih ke mode skalar.

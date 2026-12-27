@@ -30,6 +30,18 @@ Nepriklauso nuo `std`, naudoja tik `alloc`. Filtras pats apie save neinformuoja:
 
 <!-- BENCH:END -->
 
+### Tarptinklio vektorinio pagreitino palyginimas
+
+Naudojant `cargo +nightly bench -p xor_filter --bench simd` Apple M2 Max atlikti faktiniai matavimai (262144 raktai, 100 000 užklausų, visi vektoriai ir skaliariniai keliai davė visiškai identiškus rezultatus):
+
+- `FastLocalBloom` pataikymai: skaliarinis 197,35 M užklausų/s, vektorinis 368,69 M užklausų/s, masinis 405,07 M užklausų/s
+- `FastLocalBloom` nepataikymai: skaliarinis 72,76 M užklausų/s, vektorinis 379,43 M užklausų/s, masinis 429,46 M užklausų/s
+- `Ribbon` 7 b. pataikymai: skaliarinis 22,09 M užklausų/s, vektorinis 93,79 M užklausų/s, masinis 110,89 M užklausų/s
+- `Ribbon` 7 b. nepataikymai: skaliarinis 22,57 M užklausų/s, vektorinis 93,92 M užklausų/s, masinis 112,53 M užklausų/s
+- `Ribbon` 8 b. pataikymai: skaliarinis 26,56 M užklausų/s, vektorinis 175,78 M užklausų/s, masinis 247,82 M užklausų/s
+- `Ribbon` 8 b. nepataikymai: skaliarinis 26,70 M užklausų/s, vektorinis 175,50 M užklausų/s, masinis 253,93 M užklausų/s
+- `Bf8` masinis tyrimas: pataikymai 1046,87 M užklausų/s, nepataikymai 982,24 M užklausų/s
+
 „Išankstinis hšavimas" reiškia, kad įėjimas jau yra `ihash::hash64` `u64`, filtras atlieka tik vieną bitų rotaciją pagal sėklą, nebeapskaičiuoja pilno hšo. Palyginant su `xorf` ir `xorfilter-rs`, žiūrėti šią eilutę – visos trys tikrina tik filtrą. „ihash raktas" apima kiekvieno rakto hšavimo kainą ir atstovauja galutiniam laiko tarpui nuo pirminių rakto baitynių, įeinančių į filtrą.
 
 Užklausos kelias: kiekvienam raktui fiksuota 3 pirmažymių skaitymo, 3 „XOR" ir viena palyginimo – be šakojimų. 4 krypčių grupinis užklausimas persipina 12 skaitymų; maži skiliniai L1 lygyje yra apie 10 % greičesni už nuoseklius užklausimus.
@@ -91,6 +103,7 @@ Tas pats raktas rašant ir užklausiant privalo naudoti tą patį hšavimo funkc
 - `Bf8::from_sorted_hashes(&hashes)`: reikalauja griežtai didėjančios tvarkos, taupo rūšiavimą ir kopijavimą, tinka „SST" kurimo etape jau surūšuotiems hšams.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: iš naujo sukuria valdomą filtrą iš kviečiojo turimo deskriptoriaus ir pirmažymių. Kviečiantis privalo pirmiausia patikrinti išorinį `crc32` ir ilgį.
 - `Scratch::with_capacity(key_n)` rezervuoja pakartotinai naudojama laikina atmintis. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` naudoja tą pačią laikinę atmintį, vengdamas kartotinai priskirti „peeling" masyvą kiekvienam skilniui. Laikina atmintis neserizuojama, grynas kurimo masyvas – apie 26 B/raktą, su hšų buferiu – apie 34 B/raktą.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (arba `with_key_count_and_bits`): 64 baitų lygiuoto blokinio Bremo filtro kūrimo modulis, skirtas srautiniam vienkartiniam kūrimui; kvietus `push_hash` bitai nustatomi tiesiogiai, pilna raktavimo masyvis nebuferiuojama, `finish()` tuščiam įvedimui grąžina `None`, o `byte_len_for_keys` leidžia iš anksto įvertinti priskiriamą baityčių skaičių.
 
 ### Užklausos
 
@@ -147,4 +160,4 @@ Tuščiam filtrui `n` lygu 0, pirmažymių masyvas tuščias, vis tiek galima u�
 
 Pirmažymių turinio pažeidimo išdėstymo patikra nenustato. Skaitant privalo pirmiausia patikrinti išorinį `crc32`, tada kviečiama `Ref::from_parts`; patikrinimo praleidus galima klaidingai nustatyti, kad egzistuojantis raktas neegzistuoja. Išdėstymo nesutapdavus grąžinamas `Error::InvalidLayout` arba `Error::LengthMismatch`.
 
-Implementacija priklauso nuo [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) ir [ihash](https://crates.io/crates/ihash), visi jie tinka `no_std`.
+Įgyvendinimas priklauso nuo [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) ir [ihash](https://crates.io/crates/ihash); visi gali būti naudojami su `no_std`. Įjungus `std` funkciją, `FastLocalBloom`, `FastBloom` ir `Ribbon` per `fearless_simd` automatiškai įgalina tarptinklio vektorinį pagreitį, o neįjungus – pereina prie skaliarinio įgyvendinimo.

@@ -30,6 +30,18 @@ Beroende inte av `std`, använder endast `alloc`. Filtret är inte självbeskriv
 
 <!-- BENCH:END -->
 
+### Jämförelse av plattformsoberoende vektoracceleration
+
+Testat på Apple M2 Max med `cargo +nightly bench -p xor_filter --bench simd` (262144 nycklar, 100 000 sökningar; resultaten för alla vektor- och skalära vägar är exakt desamma):
+
+- `FastLocalBloom` träff: skalär 197,35 M sökningar/s, vektor 368,69 M sökningar/s, batch 405,07 M sökningar/s
+- `FastLocalBloom` miss: skalär 72,76 M sökningar/s, vektor 379,43 M sökningar/s, batch 429,46 M sökningar/s
+- `Ribbon` 7 bitar, träff: skalär 22,09 M sökningar/s, vektor 93,79 M sökningar/s, batch 110,89 M sökningar/s
+- `Ribbon` 7 bitar, miss: skalär 22,57 M sökningar/s, vektor 93,92 M sökningar/s, batch 112,53 M sökningar/s
+- `Ribbon` 8 bitar, träff: skalär 26,56 M sökningar/s, vektor 175,78 M sökningar/s, batch 247,82 M sökningar/s
+- `Ribbon` 8 bitar, miss: skalär 26,70 M sökningar/s, vektor 175,50 M sökningar/s, batch 253,93 M sökningar/s
+- `Bf8` batchsökning: träff 1046,87 M sökningar/s, miss 982,24 M sökningar/s
+
 "Förhasat" betyder att indata redan är en `u64` från `ihash::hash64`; filtret utför endast en bitrotation enligt seed och beräknar inte ett fullständigt hasha. Vid jämförelse med `xorf` och `xorfilter-rs` – se denna rad, alla tre mäter endast filtret i sig. "ihash-nysckel" inkluderar hashakosten per nyckel och representerar den end-to-end tidsåtgång från rånyckelbyte till filtret.
 
 Sökvägen utför per nyckel 3 fingraavtryksläsningar, 3 XOR-operationer och en jämförelse, utan grenar. 4-vägsbatchförfrågningar väver ihop 12 läsningar och är ca 10 % snabbare än sekvensiella förfrågningar när små partitioner ligger i L1.
@@ -91,6 +103,7 @@ Samma nyckel måste använda samma hashfunktion vid skrivning och förfrågan. N
 - `Bf8::from_sorted_hashes(&hashes)`: kräver strikt ökande ordning, sparar sortering och kopiering, lämpat för hasha som redan är ordnade vid SST-byggnation.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: återskapar ägt filter från anropande parts deskriptor och fingraavtryck. Anroparen måste först verifiera yttre crc32 och längd.
 - `Scratch::with_capacity(key_n)` reserverar återanvändbar tillfällig lagring. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` återanvänder samma tillfällig lagring och undviker att varje partition allokerar peeling-array på nytt. Tillfällig lagring serialiseras inte; rena byggarray upptar ca 26 B/key, med hasha-buffert ca 34 B/key.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (eller `with_key_count_and_bits`): en 64-byte-justerad, blockbaserad Bloom-filterbyggare avsedd för strömbaserad engångskonstruktion; `push_hash` sätter bitar direkt utan att cachelagra en komplett hash-tabell, och `finish()` returnerar `None` vid tom indata. `byte_len_for_keys` kan användas för att i förväg uppskatta det antal byte som krävs för allokering.
 
 ### Förfrågan
 
@@ -147,4 +160,4 @@ Binary Fuse-bygg kan misslyckas vid extrema indata, returnerar `Error::BuildFail
 
 Fingraavtrycksinnehållsskador upptäcks inte genom layoutverifiering. Läsänden måste först verifiera yttre crc32, sedan anropa `Ref::from_parts`; om verifiering hopps, kan existerande nycklar felaktigt klassificeras som icke-existerande. Layoutinkongruens returnerar `Error::InvalidLayout` eller `Error::LengthMismatch`.
 
-Implementeringen beror på [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) och [ihash](https://crates.io/crates/ihash), alla användbara i `no_std`.
+Implementationen är beroende av [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) och [ihash](https://crates.io/crates/ihash), vilka alla kan användas i `no_std`. När `std`-funktionen är aktiverad använder `FastLocalBloom`, `FastBloom` och `Ribbon` automatiskt plattformsoberoende vektoracceleration via `fearless_simd`; annars faller de tillbaka på skalär implementering.

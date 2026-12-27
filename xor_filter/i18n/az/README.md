@@ -30,6 +30,18 @@ Yazma zamanı açarlar `u64`-ə heşləyərək cədvəl qurulur; oxuma yalnız "
 
 <!-- BENCH:END -->
 
+### Platformalararası vektor sürətləndirmə müqayisəsi
+
+Apple M2 Max-də `cargo +nightly bench -p xor_filter --bench simd` əmri ilə əyani sınaq aparılıb (262144 açar, 100 min sorğu; bütün vektor və skalyar yolların nəticələri tam eynidir):
+
+- `FastLocalBloom` uyğun gəldikdə: skalyar 197.35 M sorğu/s, vektor 368.69 M sorğu/s, partiyalı 405.07 M sorğu/s
+- `FastLocalBloom` uyğun gəlmədikdə: skalyar 72.76 M sorğu/s, vektor 379.43 M sorğu/s, partiyalı 429.46 M sorğu/s
+- `Ribbon` 7 bit uyğun gəldikdə: skalyar 22.09 M sorğu/s, vektor 93.79 M sorğu/s, partiyalı 110.89 M sorğu/s
+- `Ribbon` 7 bit uyğun gəlmədikdə: skalyar 22.57 M sorğu/s, vektor 93.92 M sorğu/s, partiyalı 112.53 M sorğu/s
+- `Ribbon` 8 bit uyğun gəldikdə: skalyar 26.56 M sorğu/s, vektor 175.78 M sorğu/s, partiyalı 247.82 M sorğu/s
+- `Ribbon` 8 bit uyğun gəlmədikdə: skalyar 26.70 M sorğu/s, vektor 175.50 M sorğu/s, partiyalı 253.93 M sorğu/s
+- `Bf8` partiyalı axtarış: uyğun gəldikdə 1046.87 M sorğu/s, uyğun gəlmədikdə 982.24 M sorğu/s
+
 "Pred-heş" o deməkdir ki, daxil artıq `ihash::hash64`-ün `u64`-üdür; filtri yalnız seed-ə görə bir bit rotasiyası aparır, tam heş hesablamır. `xorf`, `xorfilter-rs` ilə müqayisə edilərkən bu sətirə baxın, üçü filtri yalnız özünə görə ölçür. "ihash key" hər açar üçün heş xərcini əhatə edir və ilkin açar baytlarından filtərə qədər uc-dan-uca keçid vaxtını ifadə edir.
 
 Sorğu yolu hər açar üçün sabit 3 parmak izi oxuma, 3 XOR, bir müqayisə, budaqlanma yoxdur. 4 yollu toplu sorğu 12 oxumayı növbələşdirir, kiçik partisi L1-də olanda ardıcıl sorğudan təqribən 10% sürətlidir.
@@ -91,6 +103,7 @@ Eyni açar yazma və sorğuda eyni heş funksiyasından istifadə etməlidir. A�
 - `Bf8::from_sorted_hashes(&hashes)`: qatı artan sıra tələb edir, sıralama və kopyalama aradan qaldırılır, SST quruluş mərhələsində artıq sıralanmış heşlər üçün uyğundur.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: çağıran tərəfin sahib olduğu deskriptor və parmak izlərinə əsasən owned filtri bərp edir. Çağıran tərəf əvvəlcədən xarici crc32 və uzunluğu yoxlamalıdır.
 - `Scratch::with_capacity(key_n)` təkrar istifadə olunan müvəqqəti saxlama yeri ayırır. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` eyni müvəqqəti saxlama yerini təkrar istifadə edir, hər partisi üçün peeling massivlərinin təkrar təyinatı qarşısı alınnır. Müvəqqəti saxlama sərilaizasiya olunmur, təmiz quruluş massivləri təqribən 26 B/key, heş buferi daxil təqribən 34 B/key.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (və ya `with_key_count_and_bits`): axın şəklində bir keçidli quruluş üçün nəzərdə tutulmuş, 64 bayt üzrə uyğunlaşdırılmış bloklar şəklində Bloom filtri qurucusu; `push_hash` çağırışı tam hash massivini keşləmədən birbaşa bitləri qurur, `finish()` isə boş giriş halında `None` qaytarır. Təxmini ayrılmalı bayt sayını `byte_len_for_keys` ilə əvvəlcədən hesablamaq mümkündür.
 
 ### Sorğu
 
@@ -147,4 +160,4 @@ Binary Fuse quruluşu ekstremal girişdə uğursuz ola bilər, `Error::BuildFail
 
 Parmak izi məzmununun pozulması düzülüş yoxlanışı ilə aşkarlana bilməz. Oxuma tərəfi əvvəlcə xarici crc32-ni yoxlamalı, sonra `Ref::from_parts` çağırmalıdır; yoxlanışı atma mövcud açarın mövcud deyil kimi yanlış qiymətləndirilməsinə səbəb ola bilər. Düzülüş uyğunluğu pozulursa `Error::InvalidLayout` və ya `Error::LengthMismatch` qaytarılır.
 
-Reallaşdırma [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) və [ihash](https://crates.io/crates/ihash)-dan asılıdır, hamısı `no_std` üçün uyğundur.
+İcra [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) və [ihash](https://crates.io/crates/ihash) asılılıqlarından istifadə edir; bunların hamısı `no_std` mühitində işləyə bilər. `std` xüsusiyyəti aktivləşdirildikdə `FastLocalBloom`, `FastBloom` və `Ribbon` `fearless_simd` vasitəsilə platformalararası vektor sürətləndirməsini avtomatik aktivləşdirir; aktivləşdirilmədikdə isə skalyar icraya keçirlər.

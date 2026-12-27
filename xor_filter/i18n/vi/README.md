@@ -30,6 +30,18 @@ Không phụ thuộc `std`, chỉ dùng `alloc`. Bộ lọc không tự mô tả
 
 <!-- BENCH:END -->
 
+### So sánh tăng tốc vector đa nền tảng
+
+Đo thực tế trên Apple M2 Max bằng `cargo +nightly bench -p xor_filter --bench simd` (262144 khóa, 100.000 lần truy vấn, kết quả của mọi đường dẫn vector và vô hướng hoàn toàn giống nhau):
+
+- `FastLocalBloom` trúng: vô hướng 197.35 M query/s, vector 368.69 M query/s, theo lô 405.07 M query/s
+- `FastLocalBloom` trượt: vô hướng 72.76 M query/s, vector 379.43 M query/s, theo lô 429.46 M query/s
+- `Ribbon` 7 bit trúng: vô hướng 22.09 M query/s, vector 93.79 M query/s, theo lô 110.89 M query/s
+- `Ribbon` 7 bit trượt: vô hướng 22.57 M query/s, vector 93.92 M query/s, theo lô 112.53 M query/s
+- `Ribbon` 8 bit trúng: vô hướng 26.56 M query/s, vector 175.78 M query/s, theo lô 247.82 M query/s
+- `Ribbon` 8 bit trượt: vô hướng 26.70 M query/s, vector 175.50 M query/s, theo lô 253.93 M query/s
+- `Bf8` dò theo lô: trúng 1046.87 M query/s, trượt 982.24 M query/s
+
 “Tiền băm” có nghĩa là đầu vào đã là `u64` của `ihash::hash64`, bộ lọc chỉ thực hiện một lần xoay bit theo seed, không tính toán băm đầy đủ nữa. Khi so sánh với `xorf`, `xorfilter-rs`, xem dòng này, cả ba đều chỉ đo bộ lọc thuần. “ihash key” bao gồm chi phí băm cho mỗi khóa, đại diện cho thời gian đầu-cuối từ byte khóa gốc vào bộ lọc.
 
 Đường truy vấn mỗi khóa cố định 3 lần đọc chỉ văn, 3 lần XOR, một lần so sánh, không có nhánh. Truy vấn lô 4 luồng sắp xếp 12 lần đọc xen kẽ, phân vùng nhỏ nằm trong L1 thì nhanh hơn truy vấn từng hàng khoảng 10%.
@@ -91,6 +103,7 @@ Cùng một khóa khi ghi và truy vấn phải dùng cùng một hàm băm. Gia
 - `Bf8::from_sorted_hashes(&hashes)`: yêu cầu tăng dần nghiêm ngặt, tiết kiệm sắp xếp và sao chép, phù hợp với hash đã có thứ tự ở giai đoạn xây dựng SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: tái tạo bộ lọc owned từ bộ mô tả và chỉ văn do người gọi sở hữu. Người gọi phải kiểm tra crc32 bên ngoài và độ dài trước.
 - `Scratch::with_capacity(key_n)` dự trữ vùng đệm tạm tái sử dụng. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` tái sử dụng cùng một vùng đệm, tránh phân bổ lại mảng peeling cho mỗi phân vùng. Vùng đệm tạm không được tuần tự hóa, mảng xây dựng thuần khoảng 26 B/key, có đệm hash khoảng 34 B/key.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (hoặc `with_key_count_and_bits`): trình dựng bộ lọc Bloom dạng khối căn chỉnh 64 byte hướng tới việc dựng theo luồng một lượt duy nhất; khi gọi `push_hash` sẽ đặt bit trực tiếp mà không lưu đệm toàn bộ mảng băm, `finish()` trả về `None` khi đầu vào rỗng, có thể dùng `byte_len_for_keys` để ước lượng trước số byte cần cấp phát.
 
 ### Truy vấn
 
@@ -147,4 +160,4 @@ Xây dựng Binary Fuse có thể thất bại với đầu vào cực đoan, tr
 
 Nội dung chỉ văn bị hỏng không phát hiện được bằng kiểm tra bố cục. Bên đọc phải kiểm tra crc32 bên ngoài trước, rồi gọi `Ref::from_parts`; bỏ qua kiểm tra có thể nhận sai khóa tồn tại thành không tồn tại. Bố cục không nhất quán trả về `Error::InvalidLayout` hoặc `Error::LengthMismatch`.
 
-Cài đặt phụ thuộc [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) và [ihash](https://crates.io/crates/ihash), tất cả đều dùng được cho `no_std`.
+Phần triển khai phụ thuộc vào [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) và [ihash](https://crates.io/crates/ihash), tất cả đều dùng được trong `no_std`. Khi bật tính năng `std`, `FastLocalBloom`, `FastBloom` và `Ribbon` tự động kích hoạt tăng tốc vector đa nền tảng thông qua `fearless_simd`; khi không bật, chúng quay về triển khai vô hướng.

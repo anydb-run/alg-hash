@@ -30,6 +30,18 @@ Nem függ a `std`-tól, csak az `alloc`-t használja. A szűrő nem önmagában 
 
 <!-- BENCH:END -->
 
+### Platformokon átívelő vektoros gyorsítási összehasonlítás
+
+A `cargo +nightly bench -p xor_filter --bench simd` paranccsal végzett tényleges mérés Apple M2 Max gépen (262144 kulcs, 100 000 lekérdezés; az összes vektoros és skaláris útvonal eredménye teljesen megegyezik):
+
+- `FastLocalBloom` találat: skaláris 197.35 M lekérdezés/s, vektoros 368.69 M lekérdezés/s, kötegelt 405.07 M lekérdezés/s
+- `FastLocalBloom` találatlan: skaláris 72.76 M lekérdezés/s, vektoros 379.43 M lekérdezés/s, kötegelt 429.46 M lekérdezés/s
+- `Ribbon` 7 bit, találat: skaláris 22.09 M lekérdezés/s, vektoros 93.79 M lekérdezés/s, kötegelt 110.89 M lekérdezés/s
+- `Ribbon` 7 bit, találatlan: skaláris 22.57 M lekérdezés/s, vektoros 93.92 M lekérdezés/s, kötegelt 112.53 M lekérdezés/s
+- `Ribbon` 8 bit, találat: skaláris 26.56 M lekérdezés/s, vektoros 175.78 M lekérdezés/s, kötegelt 247.82 M lekérdezés/s
+- `Ribbon` 8 bit, találatlan: skaláris 26.70 M lekérdezés/s, vektoros 175.50 M lekérdezés/s, kötegelt 253.93 M lekérdezés/s
+- `Bf8` kötegelt vizsgálat: találat 1046.87 M lekérdezés/s, találatlan 982.24 M lekérdezés/s
+
 Az „előhash-elt" jelenti, hogy a bemenet már `ihash::hash64` `u64` értéke, a szűrő egyetlen seed-alapú bitrotációt hajt végre, nem számol teljes hash-t. A `xorf`, `xorfilter-rs` összehasonlításnál ezt a sort nézd, mindháromnál csak a szűrő maga mérendő. Az „ihash key" minden kulcs hash-költségét is tartalmazza, a nyers kulcsbájtoktól a szűrőig tartó végponttól végpontig mért időt jelöli.
 
 A lekérdezési pathway minden kulcson fix 3 ujjnyomat-olvasást, 3 XOR-t és egy összehasonlítást végez, elágazás nélkül. A 4 útvonalas batch lekérdezés a 12 olvasást szétzárolt elrendezésben hajtja végre; ha a kis partíció az L1-ben van, kb. 10%-kal gyorsabb, mint a soros lekérdezés.
@@ -91,6 +103,7 @@ Ugyanaz a kulcs íráskor és lekérdezéskor ugyanazzal a hash-függvénnyel ke
 - `Bf8::from_sorted_hashes(&hashes)`: szigorúan növekvő sorrendet igényel, elhagyja a rendezést és másolást, alkalmas az SST build fázisban már rendezett hash。
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: a hívó által birtokolt deskriptorból és ujjnyomatokból újrakonstruál owned szűrőt. A hívónak előbb ellenőriznie kell a külső crc32-t és a hosszt.
 - `Scratch::with_capacity(key_n)`: előfoglal újrahasználható ideiglenes tárolót. A `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` ugyanazt az ideiglenes tárolót használja, elkerülve a peeling tömb ismételt foglalását partíciónként. Az ideiglenes tároló nem része a serializációnak; a tisztán build tömb kb. 26 B/kulcs, hash puffarral kb. 34 B/kulcs.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (vagy `with_key_count_and_bits`): egyszeri átfutású, streamelt létrehozáshoz készült, 64 bájtra igazított blokkos Bloom-szűrő-építő; a `push_hash` közvetlenül beállítja a biteket, anélkül, hogy a teljes hash-táblázatot gyorsítótárazná, a `finish()` üres bemenet esetén `None` értéket ad vissza, a `byte_len_for_keys` pedig előre megbecsli a lefoglalandó bájtszámot.
 
 ### Lekérdezés
 
@@ -147,4 +160,4 @@ A Binary Fuse build szélsőséges bemeneten elbukhat, `Error::BuildFailed`-t ad
 
 Az ujjnyomat tartalmának sérülését a layout ellenőrzéssel nem lehet kimutatni. Az olvasó rétegnek először a külső crc32-t kell ellenőriznie, majd a `Ref::from_parts`-ot hívni; az ellenőrzés kihagyása miatt létező kulcs hamislag nemlétezőnek minősülhet. Layout-inkonzisztencia esetén `Error::InvalidLayout` vagy `Error::LengthMismatch` következik.
 
-A megvalósítás a [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) és [ihash](https://crates.io/crates/ihash) függőségeket használja, mind `no_std`-hez használható.
+A megvalósítás a [fearless_simd](https://crates.io/crates/fearless_simd), a [libm](https://crates.io/crates/libm), a [thiserror](https://crates.io/crates/thiserror) és az [ihash](https://crates.io/crates/ihash) könyvtárakra támaszkodik; ezek mindegyike `no_std` környezetben is használható. A `std` funkció bekapcsolásakor a `FastLocalBloom`, a `FastBloom` és a `Ribbon` a `fearless_simd` segítségével automatikusan aktiválja a platformokon átívelő vektoros gyorsítást; annak hiányában skaláris megvalósításra vált.

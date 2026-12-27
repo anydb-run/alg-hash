@@ -11,13 +11,13 @@ AES ଚକ୍ର-ପ୍ରକ୍ରିୟା-ଆଧାରିତ କ୍ରସ୍-
 
 `ihash` 32 / 64 / 128 / 256-ବିଟ୍ ପ୍ରିଫିକ୍ସ-ସଙ୍ଗତ ଡାଇଜେଷ୍ଟ, ଯେକୌଣସି ଲମ୍ବର ଷ୍ଟ୍ରିମିଂ କି-ଷ୍ଟ୍ରିମ୍ ଏବଂ 8-ବାଇଟ୍ ହ୍ୟାସ୍ ଟେବୁଲ୍ ସ୍ଥିତି ପ୍ରଦାନ କରେ।
 
-ଆଉଟପୁଟ୍ `x86_64`, `x86`, `aarch64`, ବିଲ୍ଟ-ଇନ୍ ସ୍କ୍ୟାଲାର T-table ଭଲଭାଏ ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ଓ ପ୍ରାକ୍ରିକ୍ CPU ସଫ୍ଟୱେୟାର୍ ଭେକ୍ଟର ([fearless_simd](https://docs.rs/fearless_simd)) ମଧ୍ୟରେ ବିଟ୍-ବୃହିତ ସମାନ, `#![no_std]` ଓ C ABI ଏକସପୋର୍ଟ୍ ସହୀତ।
+`x86_64`、`x86`、`aarch64`、ଅନ୍ତର୍ନିହିତ ସ୍କେଲାର T-table ବ୍ୟାକଅପ୍（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）ଏବଂ ଶୁଦ୍ଧ CPU ସଫ୍ଟୱେର ଭେକ୍ଟର（[fearless_simd](https://docs.rs/fearless_simd)）ମଧ୍ୟରେ ଆଉଟପୁଟ୍ ପ୍ରତ୍ୟେକ ବିଟ୍‌ରେ ସମାନ; `#![no_std]` ଏବଂ C ABI ଏକ୍ସପୋର୍ଟକୁ ସମର୍ଥନ କରେ।
 
 ${ ./bench/overview.md }
 
 ## ବ୍ୟବହାର
 
-ସମ୍ପୂର୍ଣ୍ଣ ଉଦାହରଣ କୋଡ୍ [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) ଦେଖନ୍ତୁ, ଚାଳନା କମାଣ୍ଡ:
+ସମ୍ପୂର୍ଣ୍ଣ ଉଦାହରଣ କୋଡ୍ [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) ରେ ଦେଖନ୍ତୁ; ଚଳାଇବା କମାଣ୍ଡ:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, `std` ସକ୍ରିୟ ହେଲେ `std::io::Read` ଇମ୍ପ୍ଲିମେଣ୍ଟେଡ୍
 - `IHasher`: `new()`, `finish_u128()`, `core::hash::Hasher` ଅବଲମ୍ବନ
 - `IBuildHasher`: `new()`, `default()` (`std` ରେ ପ୍ରତି-ଥ୍ରେଡ୍ ରାଣ୍ଡମ୍ ସ୍ୱାଧୀନ ସିଡ୍, `no_std` ରେ ସିଡ୍ `0` ଉପରେ ପଡ଼େ)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (`std` ସକ୍ରିୟ ହେଲେ ଉପଲବ୍ଧ, `new()` ଓ `with_capacity(cap)` ସହୀତ)
+- `HashMap<K, V>`、`HashSet<T>`、`Entry`、`OccupiedEntry`、`VacantEntry`、`HashMapExt`、`HashSetExt`（`std` ସକ୍ରିୟ କଲେ `hashbrown` ଉପରେ ଆଧାରିତ ଭାବରେ ଯୋଗାଯାଏ, `new()` ଏବଂ `with_capacity(cap)`କୁ ସମର୍ଥନ କରେ）
 
 ### ସ୍ପଷ୍ଟ ସିଡ୍ ମଡ୍ୟୁଲ୍
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### ସମ୍ପୂର୍ଣ୍ଣ ସଫ୍ଟୱେର୍ ଫଲବ୍ୟାକ୍ ଏବଂ C ଇଣ୍ଟରଫେସ୍
 
 - `ihash::cpu` (`cpu` ଫିଚର୍ ଆବଶ୍ୟକ): ମୂଳ ମୋଡ୍ୟୁଲ୍‌ର ସମସ୍ତ ଫାନ୍କ୍ସନ୍, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (`std` ଆବଶ୍ୟକ, ମୂଳ ମୋଡ୍ୟୁଲ୍‌ର `HashMapExt` / `HashSetExt` ସହାକ୍ରିୟ) ଓ `cpu::seed` ସବମୋଡ୍ୟୁଲ୍‌ର ମିରର୍; ଫ୍ରି ଫାନ୍କ୍ସନ୍, `Stream`, `IHasher`, `IBuildHasher` ଓ ସିଡ୍-ସହ ସେଟ୍ କଣଷ୍ଟ୍ରକ୍ସନ୍ ପାଇଁ ନିର୍ଦ୍ଦିଷ୍ଟ `fearless_simd::Level` ସହ `*_with_level`, `with_level` ଓ `from_root_with_level` ଏଣ୍ଟ୍ରି ପ୍ରଦାନ କରେ।
-- `ihash::c` (`c` ଫିଚର୍ ଆବଶ୍ୟକ): ହେଡର୍ ଫାଇଲ୍ [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) ସହ ସମସ୍ତତା ରଖି C ABI ସିମ୍ବଲ୍ ଏକସପୋର୍ଟ୍ କରେ (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` ଓ ସମ୍ପୃକ୍ତ `*_seed` ଏଣ୍ଟ୍ରି); `cargo rustc -p ihash --release --features c --crate-type staticlib` ଚଲାଯାଇ ସ୍ଟାଟିକ୍ ଲାଇବ୍ରେରୀ ବଣ୍ଟାଯାଇପାରେ।
+- `ihash::c`（ବୈଶିଷ୍ଟ୍ୟ `c` ଆବଶ୍ୟକ）: ହେଡର୍ ଫାଇଲ୍ [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) ସହ ସୁସଙ୍ଗତ C ABI ସିମ୍ବଲ୍‌ଗୁଡ଼ିକୁ ଏକ୍ସପୋର୍ଟ କରେ（`ihash_hash32`、`ihash_hash64`、`ihash_hash128`、`ihash_hash128_out`、`ihash_hash256`、`ihash_hash_xof`、`ihash_xor_stream` ଏବଂ ସମ୍ପୃକ୍ତ `*_seed` ଏଣ୍ଟ୍ରିପଏଣ୍ଟ）; ସ୍ଥିର ଲାଇବ୍ରାରୀ ବିଲ୍ଡ କରିବାକୁ `cargo rustc -p ihash --release --features c --crate-type staticlib` ଚଳାଇପାରିବେ।
 
 ## ଫିଚର୍ ଫ୍ଲାଗ୍
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - ଦ୍ୱି-ସେମାଣ୍ଟିକ୍ AES ଫ୍ୟୁଜନ୍: କମ୍ପାଇଲ୍-ଟାଇମ୍‌ରେ `AesMode` ଦ୍ୱାରା `PreXor` (`aarch64` ନେଟିଭ୍ `aese + aesmc` ମାକ୍ରୋ-ଫ୍ୟୁଜନ୍ ଓ ସ୍କ୍ୟାଲାର T-table) ଓ `PostXor` (`x86` / `x86_64` ନେଟିଭ୍ `aesenc` / `aesenclast`) XOR ଫ୍ୟୁଜନ୍ କ୍ରମ ଭେଦ, ହଟ୍ ଲୁପ୍‌ରେ ଅତିରିକ୍ତ XOR ଇନଷ୍ଟରକ୍ସନ୍ ଯୋଡ଼ାଯାଏ ନାହିଁ।
 - ଷ୍ଟାଟିକ୍ ଇନଲାଇନ୍ ଓ ରନ୍-ଟାଇମ୍ ଡିସପାଚ୍: `std` ରେ ଆବଶ୍ୟକତା ଅନୁସାରେ `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` କିମ୍ବା ସ୍କ୍ୟାଲାର T-table ପର୍ଯ୍ୟନ୍ତ ଡିସପାଚ୍; `x86` / `x86_64` କମ୍ପାଇଲ୍-ଟାଇମ୍‌ରେ `+aes,+sse2` ସକ୍ରିୟ ହେଲେ `0..=128 B` ସିଧାସଳଖ ଇନଲାଇନ୍, `> 128 B` ରନ୍-ଟାଇମ୍ ଡିଟେକ୍ସନ୍ ଦ୍ୱାରା ସ୍ୱୟଂଚାଳିତ ଭାବେ ଅଧିକ ଚଉଡ଼ା ବ୍ୟାକ୍-ଏଣ୍ଡ୍ ପର୍ଯ୍ୟନ୍ତ ଅପଗ୍ରେଡ୍।
-- ଶୁଦ୍ଧ-ସଫ୍ଟୱେର ଭେକ୍ଟର ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` 64-ତମ୍ବାଇଟ୍-ଆଲାଇନ୍ଡ 4×1 KiB ସ୍କାଲାର୍ T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ଟିରେ ଚାଲେ; `129..=2048 B` 4 / 8-ଲାନ ଷ୍ଟ୍ରିପ୍ଡ-ଚଙ୍କ୍ ଟିରେ ଚାଲେ, `> 2048 B` ପ୍ରତି ବ୍ୟାଚ୍ 32-ଝୁଟି ଡୁଆଲ୍-ଷ୍ଟ୍ରିପ୍ ଦ୍ୱାରା 4-ଝୁଟି 64B ଷ୍ଟେଟ୍-ଟିକ୍ସିରେ ଜ୍ରେ ଅଟେ 16-ଲାନ ଷ୍ଟେଟ୍ ଆଗକୁ ଧକାଇ ରେଜିଷ୍ଟର-ଅଫରଫ୍ଲୋ ଦୂର କରାଯାଏ; `>= 64 B` ଷ୍ଟ୍ରିମିଂ-ଆଉଟ୍ପୁଟ୍ 4-ଛକ ପାରାଲେଲ୍ 3-ରାଉଣ୍ଡ SIMD CTR ଟିରେ ଚାଲେ; [fearless_simd](https://docs.rs/fearless_simd) ଉପରେ ଆଧାରିତ ଶୂନ-ପ୍ଲାଟଫର୍ମ-କଣ୍ଡିସନାଲ୍ କମ୍ପାଇଲ୍-ଡିସ୍ପାଚ୍, ୱାଇଡ୍-ବାଇଟ୍ ଲୁକ୍-ଉପ୍-ବ୍ୟାକ୍ଏଣ୍ଡ୍ (NEON `TBL4`, AVX-512, WASM) ଫୁଲ-ଟେବଲ୍ S-box ଚାଳନା, AVX2 / SSE4.2 `GF((2^4)^2)` କମ୍ପୋଜିଟ୍-ଡୋମେନ୍ ଟାୱର୍ ଲୁକ୍-ଉପ୍ ଚାଳନା, ହାର୍ଡୱେର-ବାଇଟ୍-ଶାଫିଲ୍ ନଥିଲେ ଅଟୋମାଟିକ୍ ସ୍କାଲାର୍ T-table କୁ ଫଲ୍‌ବ୍ୟାକ୍, ଫଳାଫଳ ବିଟ୍-ବାଇ-ବିଟ୍ ସମାନ।
+- ଶୁଦ୍ଧ ସଫ୍ଟୱେର ଭେକ୍ଟର（[ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)）: `<= 128 B` ପାଇଁ 64-ବାଇଟ୍ ଆଲାଇନ୍ଡ୍ 4×1 KiB ସ୍କେଲାର T-table（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）; `129..=2048 B` ପାଇଁ 4 / 8-ୱେ ଷ୍ଟ୍ରାଇପ୍-ଆକାର ଖଣ୍ଡୀକରଣ, `> 2048 B` ପାଇଁ ପ୍ରତି ବ୍ୟାଚ୍‌ରେ 32ଟି ଡୁଆଲ୍-ଷ୍ଟ୍ରାଇପ୍ ଗ୍ରୁପ୍ ଦ୍ୱାରା 4ଟି 64B ଷ୍ଟେଟ୍ ସ୍ଲାଇସ୍‌ରେ ଇନ୍-ପ୍ଲେସ୍ ରୋଟେଟିଂ ମାଧ୍ୟମରେ 16-ୱେ ଷ୍ଟେଟ୍ ଆଗକୁ ବଢ଼ାଯାଏ ଯାହାଦ୍ୱାରା ରେଜିଷ୍ଟର୍ ଓଭରଫ୍ଲୋ ଦୂର ହୁଏ; `>= 64 B` ଷ୍ଟ୍ରିମ୍ ଆଉଟପୁଟ୍ ପାଇଁ 4ଟି ବ୍ଲକ୍ ସମାନ୍ତରାଳ 3-ରାଉଣ୍ଡ SIMD CTR; [fearless_simd](https://docs.rs/fearless_simd) ଉପରେ ଆଧାରିତ ଜିରୋ-ପ୍ଲାଟଫର୍ମ କଣ୍ଡିସନାଲ୍ କମ୍ପାଇଲେସନ୍ ଡିସ୍ପାଚ୍—ବ୍ରଡ୍-ବାଇଟ୍ ଲୁକ୍ଅପ୍-ଟେବଲ୍ ବ୍ୟାକଏଣ୍ଡ（NEON `TBL4`、AVX-512、WASM）ପୂର୍ଣ୍ଣ-ଟେବଲ୍ S-box ବ୍ୟବହାର କରେ, AVX2 / SSE4.2 `GF((2^4)^2)` ଯୁଗ୍ମ-କ୍ଷେତ୍ର ଟାୱର୍ ଲୁକ୍ଅପ୍-ଟେବଲ୍ ବ୍ୟବହାର କରେ, ହାର୍ଡୱେର ବାଇଟ୍-ଶଫଲ୍ ନଥିଲେ ସ୍ୱୟଂଚାଳିତ ଭାବେ ସ୍କେଲାର T-tableକୁ ଫେରିଯାଏ, ଫଳାଫଳ ପ୍ରତ୍ୟେକ ବିଟ୍‌ରେ ସମାନ।
 
 ### ହାସ୍-ଟେବଲ୍ ଅବସ୍ଥା ଓ ସିଡ୍ ପୃଥକୀକରଣ
 
 `IHasher` ଷ୍ଟ୍ରିମିଂ ଅବସ୍ଥାକୁ ଏକମାତ୍ର 8-ବାଇଟ୍ `u64` ରେ ସଙ୍କୋଚିତ କରେ: ନିର୍ଦ୍ଦିଷ୍ଟ-ଦୈର୍ଘ୍ୟ ପୂର୍ଣ୍ଣସଂଖ୍ୟା ଓ `0..=64 B` ଷ୍ଲାଇସ୍ ଲେଖା 64×64->128-ବିଟ୍ ଫୋଲ୍ଡିଂ-ଗୁଣନ କ୍ରୋଟା-ପାଥ୍ ଦେଇଯାଏ, `> 64 B` ଷ୍ଲାଇସ୍ ଲେଖା ମୂଳ AES 64-ବିଟ୍ ପାଥ୍‌ରେ ଭଲଭାଏ (128-ବିଟ୍ ଆଉଟପୁଟ୍ `finish_u128` ଅବସ୍ଥା ଉପରେ ପୁନର୍ଗୁଣନ-ଫୋଲ୍ଡିଂ କରି ଉଚ୍ଚ 64 ବିଟ୍ ଉତ୍ପାଦନ କରେ)।
 
-`std` ସକ୍ରିୟ ହେଲେ, `IBuildHasher::default()` ଥ୍ରେଡ୍-ଲୋକାଲ୍ `RandomState` ଦ୍ୱାରା ଆରମ୍ଭିତ ସିଡ୍-ସ୍ଲଟ୍ ରୁ ଲକ୍-ମୁକ୍ତ ସ୍ୱର୍ଣ୍ଣ-ଅନୁପାତ ଷ୍ଟେପ୍ ଚଲାଏ ଓ ଫୋଲ୍ଡିଂ ମାଧ୍ୟମରେ ପ୍ରତି-ଟେବଲ୍ ସ୍ୱାଧୀନ ସିଡ୍ ଡିଭାଇଭ୍ କରେ, 8-ବାଇଟ୍ ଅବସ୍ଥା ଆକାର ରଖିକୌଁ କ୍ରସ୍-କି/କ୍ରସ୍-ଟେବଲ୍ ହାସ୍-ଫ୍ଲଡ୍ ବିରୋଧରେ ରହେ (ତୁଳନାମୂଳକ ପରୀକ୍ଷା [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) ଦେଖନ୍ତୁ)।
+`std` ସକ୍ରିୟ କଲେ, `IBuildHasher::default()` ଥ୍ରେଡ୍-ଲୋକାଲ୍ `RandomState`ରୁ ଆରମ୍ଭିତ ସିଡ୍ ସ୍ଲଟ୍‌ରେ ଲକ୍-ମୁକ୍ତ ଗୋଲ୍ଡେନ୍-ରେସିଓ ସ୍ଟେପ୍ କାର୍ଯ୍ୟକରଣ କରି ପ୍ରତ୍ୟେକ ଟେବଲ୍ ପାଇଁ ସ୍ୱାଧୀନ ସିଡ୍ ଫୋଲ୍ଡ-ଉତ୍ପାଦନ କରେ; 8-ବାଇଟ୍ ଷ୍ଟେଟ୍ ଆକାର ବଜାୟ ରଖି କ୍ରସ୍-କି/କ୍ରସ୍-ଟେବଲ୍ ହ୍ୟାଶ୍ ଫ୍ଲଡ୍‌ରୁ ସୁରକ୍ଷା ଦିଏ（ତୁଳନାତ୍ମକ ପରୀକ୍ଷଣ ପାଇଁ [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) ଦେଖନ୍ତୁ）।
 
 ${ ./bench/detail.md }

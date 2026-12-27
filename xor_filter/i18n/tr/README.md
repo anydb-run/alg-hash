@@ -30,6 +30,18 @@ Yazma sırasında anahtarlar `u64` olarak hashlenerek tablo oluşturulur; okuma 
 
 <!-- BENCH:END -->
 
+### Platformlar arası vektör hızlandırma karşılaştırması
+
+Apple M2 Max üzerinde `cargo +nightly bench -p xor_filter --bench simd` komutuyla yapılan gerçek ölçüm (262144 anahtar, 100.000 sorgu; tüm vektör ve skaler yolların sonuçları tamamen aynıdır):
+
+- `FastLocalBloom` isabet: skaler 197,35 M sorgu/s, vektör 368,69 M sorgu/s, toplu 405,07 M sorgu/s
+- `FastLocalBloom` isabetsiz: skaler 72,76 M sorgu/s, vektör 379,43 M sorgu/s, toplu 429,46 M sorgu/s
+- `Ribbon` 7 bit isabet: skaler 22,09 M sorgu/s, vektör 93,79 M sorgu/s, toplu 110,89 M sorgu/s
+- `Ribbon` 7 bit isabetsiz: skaler 22,57 M sorgu/s, vektör 93,92 M sorgu/s, toplu 112,53 M sorgu/s
+- `Ribbon` 8 bit isabet: skaler 26,56 M sorgu/s, vektör 175,78 M sorgu/s, toplu 247,82 M sorgu/s
+- `Ribbon` 8 bit isabetsiz: skaler 26,70 M sorgu/s, vektör 175,50 M sorgu/s, toplu 253,93 M sorgu/s
+- `Bf8` toplu sondaj: isabet 1046,87 M sorgu/s, isabetsiz 982,24 M sorgu/s
+
 “Ön-hash”, girdinin zaten `ihash::hash64` tarafından üretilmiş `u64` olduğu anlamına gelir; filtre yalnızca bir kez seed'e göre yer değiştirme (bit rotation) yapar ve tam hashlemeyi tekrarlamaz. `xorf` ve `xorfilter-rs` ile karşılaştırma yaparken bu satıra bakın; üçü de yalnızca filtrenin kendisini ölçer. “ihash anahtarı”, her anahtarın hash maliyetini içerir ve orijinal anahtarın byte'larının filtreye girişinden geçen tam uçtan uca süreyi temsil eder.
 
 Soruma yolu, her anahtar için sabit olarak 3 parmak izi okuma, 3 XOR ve bir karşılaştırma yapar, branch içermez. 4 yollu toplu sorumama, 12 okumayı birlikte ileri-geri (interleaved) biçimde düzenler; küçük bölümler L1'de bulunduğunda, birer birer sorumamaktan yaklaşık %10 daha hızlıdır.
@@ -91,6 +103,7 @@ Aynı anahtarın yazma ve soruma işlemlerinde aynı hash fonksiyonu kullanılma
 - `Bf8::from_sorted_hashes(&hashes)`: Kesinlikle artan bir sırayı gerektirir, sıralama ile kopyalama adımlarını kurtarır; SST oluşturma aşamasında zaten sıralı olan hash'ler için uygundur.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: Çağrıciye ait tanımlayıcı ve parmak izi ile sahibi (owned) bir filtre yeniden oluşturur. Çağrıcı önce dış crc32 ile uzunluğu doğrulamalıdır.
 - `Scratch::with_capacity(key_n)`, tekrar kullanılabilir bir geçici alanı (reserve) önerir. `from_keys_with`, `try_from_hashes_with` ve `from_sorted_hashes_with`, her bölüm için peeling dizisini tekrar ayırma işlemini önlemek üzere aynı geçici alanı kullanır. Geçici alan seri hale getirilmez; yalnızca oluşturma dizileri için yaklaşık 26 B/key, hash tamponu dahil edildiğinde ise yaklaşık 34 B/key yer kaplar.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (veya `with_key_count_and_bits`): akış tabanlı tek geçişli oluşturma için tasarlanmış, 64 bayt hizalı blok tabanlı bir Bloom filtresi oluşturucusu; `push_hash` çağrıldığında tam hash dizisini önbelleğe almadan doğrudan bitleri ayarlar, `finish()` boş girdide `None` döndürür, tahsis edilecek bayt sayısı `byte_len_for_keys` ile önceden tahmin edilebilir.
 
 ### Sorulama
 
@@ -147,4 +160,4 @@ Binary Fuse oluşturma işlemi, ekstrem girdilerde başarısız olabilir, `Error
 
 Parmak izi içeriğinin bozulması, düzen doğrulaması ile tespit edilemez. Okuma tarafı önce dış crc32'yi doğrulamalıdır, ardından `Ref::from_parts` çağrılmalıdır; doğrulama atlanırsa var olan bir anahtar yanlışlıkla yok olarak değerlendirilebilir. Düzen tutarsızlığı durumunda `Error::InvalidLayout` veya `Error::LengthMismatch` döndürülür.
 
-Uygulama, [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) ve [ihash](https://crates.io/crates/ihash) kütüphanelerine dayanır ve hepsi `no_std` için kullanılabilir.
+Uygulama [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) ve [ihash](https://crates.io/crates/ihash) kütüphanelerine bağlıdır; hepsi `no_std` ortamında kullanılabilir. `std` özelliği etkinleştirildiğinde `FastLocalBloom`, `FastBloom` ve `Ribbon`, `fearless_simd` aracılığıyla platformlar arası vektör hızlandırmayı otomatik olarak kullanır; etkinleştirilmediğinde skaler uygulamalara geri döner.

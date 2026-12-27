@@ -30,6 +30,18 @@ Nezávisí na `std`, používá pouze `alloc`. Filtr není selpopisující: desk
 
 <!-- BENCH:END -->
 
+### Srovnání vektorové akcelerace napříč platformami
+
+Pomocí `cargo +nightly bench -p xor_filter --bench simd` bylo provedeno měření na Apple M2 Max (262144 klíčů, 100 000 dotazů; všechny vektorové i skalární cesty daly zcela shodné výsledky):
+
+- `FastLocalBloom` – zásah: skalárně 197.35 M dotazů/s, vektorově 368.69 M dotazů/s, dávkově 405.07 M dotazů/s
+- `FastLocalBloom` – zásah mimo: skalárně 72.76 M dotazů/s, vektorově 379.43 M dotazů/s, dávkově 429.46 M dotazů/s
+- `Ribbon` – 7 bitů, zásah: skalárně 22.09 M dotazů/s, vektorově 93.79 M dotazů/s, dávkově 110.89 M dotazů/s
+- `Ribbon` – 7 bitů, zásah mimo: skalárně 22.57 M dotazů/s, vektorově 93.92 M dotazů/s, dávkově 112.53 M dotazů/s
+- `Ribbon` – 8 bitů, zásah: skalárně 26.56 M dotazů/s, vektorově 175.78 M dotazů/s, dávkově 247.82 M dotazů/s
+- `Ribbon` – 8 bitů, zásah mimo: skalárně 26.70 M dotazů/s, vektorově 175.50 M dotazů/s, dávkově 253.93 M dotazů/s
+- `Bf8` – dávkové vyhledávání: zásah 1046.87 M dotazů/s, zásah mimo 982.24 M dotazů/s
+
 „Přehashováno" znamená, že vstup je již `u64` z `ihash::hash64`, filtr provede pouze rotaci bitů podle seed a nepočítá plný hash. Při srovnání s `xorf` a `xorfilter-rs` sledujte tento řádek – všechny tři měří pouze samotný filtr. „ihash key" zahrnuje náklady na hashování každého klíče a představuje celkovou dobu od původních bajtů klíče do filtru (end-to-end).
 
 Cesta dotazu provádí pro každý klíč pevně 3 čtení otisků, 3 XOR operace a 1 srovnání, bez větvení. Hromadný dotaz se 4 cestami řadí 12 čtení prokládaně; u malých partií v L1 je cca 10 % rychlejší než postupné dotazování.
@@ -91,6 +103,7 @@ Stejný klíč musí být při zapisování i při dotazování hashován stejno
 - `Bf8::from_sorted_hashes(&hashes)`: vyžaduje striktně rostoucí pořadí, eliminuje řazení i kopírování; vhodné pro hase již seřazené v fázi sestavování SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: obnoví owned filtr z deskriptoru a otisků vlastněných volajícím. Volající musí nejdřív ověřit vnější crc32 a délku.
 - `Scratch::with_capacity(key_n)` rezervuje znovu použitelnou dočasnou paměť. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` re-useují stejnou dočasnou paměť a tím eliminují opakované alokace peelingových polí pro každou partii. Dočasná paměť se neserializuje; čistá sestavovací pole cca 26 B/klíč, včetně hashového bufferu cca 34 B/klíč.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (nebo `with_key_count_and_bits`): sestavovač blokového Bloomova filtru s 64bajtovým zarovnáním, určený pro streamové jednocestné sestavení; volání `push_hash` přímo nastavuje bity bez ukládání celého pole hashů do mezipaměti, `finish()` při prázdném vstupu vrátí `None`, požadovaný počet alokovaných bajtů lze předem odhadnout pomocí `byte_len_for_keys`.
 
 ### Dotazování
 
@@ -147,4 +160,4 @@ Sestavení Binary Fuse může u extrémního vstupu selhat, vrací `Error::Build
 
 Poškození obsahu otisků nelze odhalit kontrolou rozložení. Čtecí strana musí nejdřív ověřit vnější crc32, poté zavolat `Ref::from_parts`; přeskočení ověření může vést k omylnému určení existujícího klíče za neexistující. Neshoda rozložení vrací `Error::InvalidLayout` nebo `Error::LengthMismatch`.
 
-Implementace závisí na [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) a [ihash](https://crates.io/crates/ihash), všechny jsou použitelné v `no_std`.
+Implementace závisí na [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) a [ihash](https://crates.io/crates/ihash), které lze všechny použít v režimu `no_std`. Po aktivaci funkcionality `std` automaticky zapnou vektorovou akceleraci napříč platformami prostřednictvím `fearless_simd` pro `FastLocalBloom`, `FastBloom` a `Ribbon`; pokud není aktivní, přejdou na skalární implementaci.

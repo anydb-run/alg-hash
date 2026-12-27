@@ -30,6 +30,18 @@ Vifungo milioni 1, michunguzo 100,000, Apple M2 Max, uundaji wa toleo rasmi. Jed
 
 <!-- BENCH:END -->
 
+### Kulinganisha kuongezewa kwa kasi kwa vekta katika majukwaa mbalimbali
+
+Kwa kupima moja kwa moja kwenye Apple M2 Max kwa kutumia `cargo +nightly bench -p xor_filter --bench simd` (ufunguo 262144, uchunguzi mara 100000, matokeo ya njia zote za vekta na za skalari yalikuwa sawa kabisa):
+
+- `FastLocalBloom` ilipokamilika: skalari 197.35 M uchunguzi/s, vekta 368.69 M uchunguzi/s, vikundi 405.07 M uchunguzi/s
+- `FastLocalBloom` iliposhindwa kukamilika: skalari 72.76 M uchunguzi/s, vekta 379.43 M uchunguzi/s, vikundi 429.46 M uchunguzi/s
+- `Ribbon` ya biti 7 ilipokamilika: skalari 22.09 M uchunguzi/s, vekta 93.79 M uchunguzi/s, vikundi 110.89 M uchunguzi/s
+- `Ribbon` ya biti 7 iliposhindwa kukamilika: skalari 22.57 M uchunguzi/s, vekta 93.92 M uchunguzi/s, vikundi 112.53 M uchunguzi/s
+- `Ribbon` ya biti 8 ilipokamilika: skalari 26.56 M uchunguzi/s, vekta 175.78 M uchunguzi/s, vikundi 247.82 M uchunguzi/s
+- `Ribbon` ya biti 8 iliposhindwa kukamilika: skalari 26.70 M uchunguzi/s, vekta 175.50 M uchunguzi/s, vikundi 253.93 M uchunguzi/s
+- `Bf8` kwa uchunguzi wa vikundi: ilipokamilika 1046.87 M uchunguzi/s, iliposhindwa kukamilika 982.24 M uchunguzi/s
+
 "Pre-hash" inamaanisha ingizo tayari ni `u64` ya `ihash::hash64`, kichujio hufanya mzunguko wa biti mara moja kulingana na seed, haikokotoi tena hash kamili. Ulinganisha na `xorf`, `xorfilter-rs`, angalia mstari huu, wote watatu wanapima kichujio pekee. "ihash key" inaongeza gharama ya hash ya kila kifungo, inawakilisha muda kamili kutoka kamba za kifungo asilia hadi kuingia kwenye kichujio.
 
 Njia ya utafuta kila kifungo ina tathmini ya idhamu mara 3, XOR mara 3, ulinganisho mmoja, bila mabadiliko. Utazamaji wa kundi wa njia 4 husanya kusoma 12 kwa mpangilio wa kugusanyika, sehemu ndogo katika L1 ni sauri takriban 10% kuliko utafuta wa mfululuo.
@@ -91,6 +103,7 @@ Kifungo kimoja lazima kutumia kazi ya kukokotoa hash moja wakati wa kuandika na 
 - `Bf8::from_sorted_hashes(&hashes)`: inahitaji kuongezeka kwa uasiri, hupunguza kupanga na kukopea, inafaa kwa hash zilizopangwa tayari katika awamu ya kukokota SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: inarejesha kichujio chenye haki kutoka kielelezo na idhamu za mtawala. Mtawala lazima angalie crc32 ya nje na urefu kwanza.
 - `Scratch::with_capacity(key_n)` inahifadhi nafasi ya kutumika tena. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` hutumia upya nafasi moja na ile ya kutumika tena, kizuia kugawa kambi ya peeling kwa kila sehemu. Nafasi ya kutumika tena haiwaziandikishwi kwa mfululuo, kambi ya kukokota pekee takriban 26 B/kifungo, na buharia ya hash takriban 34 B/kifungo.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (au `with_key_count_and_bits`): jengaji wa kichujio cha Bloom cha vikundi vilivyoandaliwa kwa baiti 64, ulioundwa kwa ajili ya ujenzi wa mpangilio mmoja wa mtiririko; `push_hash` huweka biti moja kwa moja bila kuhifadhi orodha kamili ya hashi, `finish()` hurudisha `None` ikiwa hakuna ingizo, na `byte_len_for_keys` inaweza kutumiwa kukadiria mapema idadi ya baiti za kutengeneza.
 
 ### Utazamaji
 
@@ -147,4 +160,4 @@ Kukokota kwa Binary Fuse kinaweza kushindwa kwa vyanzo vikali, kinarudisha `Erro
 
 Unyotoshaji wa maudhui ya idhamu hauwezi kugunduliwa kwa kukagua muundo. Mwasilishi lazima akwae crc32 ya nje kwanza, kisha aite `Ref::from_parts`; kutorudisha ukaguzi kunaweza kuona kifungo kinachopo kama kisioko. Kutokuwa na ukarabani wa muundo hurudisha `Error::InvalidLayout` au `Error::LengthMismatch`.
 
-Uteuzi unategemea [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) na [ihash](https://crates.io/crates/ihash), zote zinaweza kutumika kwa `no_std`.
+Utekelezaji hutegemea [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) na [ihash](https://crates.io/crates/ihash), ambazo zote zinaweza kutumiwa katika `no_std`. Kipengele cha `std` kinapowashwa, `FastLocalBloom`, `FastBloom` na `Ribbon` huwezesha moja kwa moja kuongezewa kwa kasi kwa vekta katika majukwaa mbalimbali kupitia `fearless_simd`; kikiwa hakijawashwa, zinarejea kwenye utekelezaji wa skalari.

@@ -11,13 +11,13 @@ Opće namjene ne-šifrirani hash često se suočava s dvije vrste inženjerskih 
 
 `ihash` pruža sažetke konzistentne po prefiksu od 32 / 64 / 128 / 256 bita, strujni tok ključeva proizvoljne duljine i stanje hash tablice od 8 bajtova.
 
-Izlaz je bit-po-bit jednak između `x86_64`, `x86`, `aarch64`, ugrađene skalarne T-table rezervne varijante ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) i čisto softverskih CPU vektora ([fearless_simd](https://docs.rs/fearless_simd)), uz podršku za `#![no_std]` i C ABI izvoz.
+Ispis je bitno jednak između `x86_64`, `x86`, `aarch64`, ugrađenog skalarnog T-tabličnog sigurnosnog mehanizma ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) i čistog softverskog vektorskog koda za CPU ([fearless_simd](https://docs.rs/fearless_simd)); podržani su `#![no_std]` i izvoz C ABI-ja.
 
 ${ ./bench/overview.md }
 
 ## Korištenje
 
-Puni kod primjera vidjeti na [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), naredba za pokretanje:
+Potpuni primjer koda vidite u [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); naredba za pokretanje:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Zašto je potrebno uključiti?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, pri uključenoj značajci `std` implementira `std::io::Read`
 - `IHasher`: `new()`, `finish_u128()`, implementira `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (pod `std`-om neovisno nasumično sjeme po dretvi, pod `no_std`-om povratno sjeme `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (dostupno kada je `std` omogućen, uz podršku za `new()` i `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (kada je `std` omogućen, pružaju se na temelju `hashbrown`-a, s podrškom za `new()` i `with_capacity(cap)`)
 
 ### Modul s eksplicitnim seedom
 
@@ -127,7 +127,7 @@ Za prosljeđivanje fiksnog `u64` sjemena pozovite odgovarajuće funkcije pod `ih
 ### Čisto softverska rezerva i C sučelje
 
 - `ihash::cpu` (zahtijeva feature `cpu`): preslikava sve funkcije korijenskog modula, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (zahtijeva `std`, dijeli korijenske `HashMapExt` / `HashSetExt`) te podmodul `cpu::seed`, a za slobodne funkcije, `Stream`, `IHasher`, `IBuildHasher` i konstrukcije kolekcija sa sjemenom pruža ulaze `*_with_level`, `with_level` i `from_root_with_level` s navedenim `fearless_simd::Level`.
-- `ihash::c` (zahtijeva feature `c`): izvozi C ABI simbole identične datoteci zaglavlja [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` i odgovarajuće `*_seed` ulaze); statičku biblioteku možete izgraditi pokretanjem `cargo rustc -p ihash --release --features c --crate-type staticlib`.
+- `ihash::c` (zahtijeva značajku `c`): izvozi simbole C ABI-ja usklađene s zaglavljem [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` te odgovarajuće ulazne točke `*_seed`); statičku biblioteku može se izgraditi naredbom `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Prekidači značajki
 
@@ -247,12 +247,12 @@ U daljnjem tekstu `F(x) = MixColumns(ShiftRows(SubBytes(x)))` označava punu AES
 
 - Dvoznačna AES fuzija: u vrijeme kompajliranja kroz `AesMode` razlikuje redoslijed XOR fuzije `PreXor` (`aarch64` izvorna makro fuzija `aese + aesmc` i skalarne T-table) i `PostXor` (`x86` / `x86_64` izvorne `aesenc` / `aesenclast`), pa topla petlja ne unosi dodatnih XOR instrukcija.
 - Statičko inliniranje i dispečiranje u vremenu izvršavanja: pod `std`-om po potrebi se dispečira na `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` ili skalarnu T-table; kada `x86` / `x86_64` u vrijeme kompajliranja uključi `+aes,+sse2`, `0..=128 B` se izravno inlinira, a `> 128 B` i dalje automatski nadograđuje na širi backend putem detekcije u vremenu izvršavanja.
-- Čisti softverski vektor ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` koristi 64-bajtno poravnatu 4×1 KiB skalarnu T-tablicu ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` koristi 4/8-putnu pojasnu podjelu, `> 2048 B` obrađuje po 32 dvostruka pojasa po seriji, rotacijski pomiče 4 skupine 64B stanja-rezova in-place kako bi napredovao 16-putno stanje i eliminirao prelijevanje registara; `>= 64 B` streamski izlaz koristi 4-bloknu paralelnu 3-krugnu SIMD CTR; na temelju [fearless_simd](https://docs.rs/fearless_simd) s dispatiranjem bez platform-uvjetne kompilacije, širokobajtni lookup backend (NEON `TBL4`, AVX-512, WASM) koristi punu S-box tablicu, AVX2 / SSE4.2 koristi `GF((2^4)^2)` kompozitnu domenu s tornim tablicama, a bez hardverskog preusmjeravanja bajtova automatski se vraća na skalarnu T-tablicu s bit-po-bit identičnim rezultatima.
+- Čisti softverski vektorski kod ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): za `<= 128 B` koristi 4×1 KiB skalarnih T-tablica poravnatih na 64 bajta ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); za `129..=2048 B` primjenjuje blokiranje u 4/8 staza; za `> 2048 B` u svakoj seriji od 32 parova dvostrukih staza rotira i pomakne 16 staza na 4 skupa stanja od po 64 B u istom mjestu, čime se sprječava prelijevanje registara; za strujni izlaz od `>= 64 B` primjenjuje 3 ciklusa SIMD CTR-a s 4 paralelna bloka. Na temelju [fearless_simd](https://docs.rs/fearless_simd) raspoređuje se bez uvjeta o platformi: pozadinski sustavi s pretragom tablica širokih bajtova (NEON `TBL4`, AVX-512, WASM) koriste potpune S-box tablice, AVX2 / SSE4.2 koriste hijerarhijsku pretragu u složenoj domeni `GF((2^4)^2)`, a bez hardverskog preslagivanja bajtova automatski se vraća na skalarnu T-tablicu; rezultati su bitno jednaki.
 
 ### Stanje hash tablice i izolacija sjemena
 
 `IHasher` komprimira tokovno stanje u jedan 8-bajtni `u64`: upisivanje cjelobrojnih vrijednosti fiksne duljine i isječaka `0..=64 B` ide brzom stazom 64×64->128-bit savijajućeg množenja, a upisivanje isječaka `> 64 B` vraća se na glavnu 64-bitnu AES stazu (128-bitni izlaz `finish_u128` nad stanjem izvodi još jedno savijajuće množenje za generiranje gornjih 64 bita).
 
-Kada je `std` omogućen, `IBuildHasher::default()` iz sjemenskih utora inicijaliziranih dretvinski lokalnim `RandomState` izvodi bezbravu zlatno-proporcionalnu inkrementaciju i savijanjem izvodi neovisno sjeme za svaku tablicu, zadržavajući 8-bajtnu veličinu stanja uz otpornost na hash poplave između ključeva/tablica (usporedne testove vidite u [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Kada je `std` omogućen, `IBuildHasher::default()` izvodi bez-blokadni korak zlatnog omjera iz utora s sjemenkom inicijaliziranog `RandomState`-om specifičnim za vlakno te presavijanjem izvodi zasebnu sjemenku za svaku tablicu; time se uz očuvanje veličine stanja od 8 bajtova sprječava poplava heširanja između ključeva i tablica (usporedni test vidite u [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

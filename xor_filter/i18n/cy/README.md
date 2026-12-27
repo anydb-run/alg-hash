@@ -30,6 +30,18 @@ Dim dibyniaeth ar `std`, dim ond `alloc`. Nid yw'r hidlydd yn selynu ei hun: dis
 
 <!-- BENCH:END -->
 
+### Cymhariaeth cyflymu fector ar draws platfformau
+
+Defnyddiwyd `cargo +nightly bench -p xor_filter --bench simd` i fesur ar Apple M2 Max (262144 allwedd, 100,000 ymholiad; canlyniadau pob llwybr fector a scalar yn union yr un fath):
+
+- `FastLocalBloom` cyffwrdd: scalar 197.35 M ymholiad/s, fector 368.69 M ymholiad/s, swmp 405.07 M ymholiad/s
+- `FastLocalBloom` heb gyffwrdd: scalar 72.76 M ymholiad/s, fector 379.43 M ymholiad/s, swmp 429.46 M ymholiad/s
+- `Ribbon` 7 bit cyffwrdd: scalar 22.09 M ymholiad/s, fector 93.79 M ymholiad/s, swmp 110.89 M ymholiad/s
+- `Ribbon` 7 bit heb gyffwrdd: scalar 22.57 M ymholiad/s, fector 93.92 M ymholiad/s, swmp 112.53 M ymholiad/s
+- `Ribbon` 8 bit cyffwrdd: scalar 26.56 M ymholiad/s, fector 175.78 M ymholiad/s, swmp 247.82 M ymholiad/s
+- `Ribbon` 8 bit heb gyffwrdd: scalar 26.70 M ymholiad/s, fector 175.50 M ymholiad/s, swmp 253.93 M ymholiad/s
+- `Bf8` archwilio swmp: cyffwrdd 1046.87 M ymholiad/s, heb gyffwrdd 982.24 M ymholiad/s
+
 Mae "hash blaenol" yn golygu bod yr mewnbwn eisoes yn `u64` o `ihash::hash64`; mae'r hidlydd yn gwneud dim ond troi pit unwaith yn ôl seed, heb gyfrifo hash cyfan. Ar gyfer cymhariaeth â `xorf` a `xorfilter-rs`, edrychwch ar y rhes hon - mae'r tri yn mesur y hidlydd ei hun yn unig. Mae "allwedd ihash" yn cynnwys cost hash pob allwedd, yn cynrychioli amser terfyn-i-derfyn o beitiau allwedd wreiddiol i fewn i'r hidlydd.
 
 Mae llwybr ymholiad yn gwneud 3 darllen brastrawst, 3 XOR, ac un cymhariaeth yr allwedd, heb haeniad. Mae ymholiad bat 4 llwybr yn gollwng 12 darllen; mae rhaniadau bach sydd mewn L1 tua 10% yn gyntach na ymholiad unigol.
@@ -91,6 +103,7 @@ Rhaid i'r un allwedd ddefnyddio'r un ffwythiant hash ar ysgrifennu ac ar ymholia
 - `Bf8::from_sorted_hashes(&hashes)`: gofyn am gynnyddol yn amlawn, yn osgodi trefnu a phori, addas ar gyfer hash eisieu trefnedig yn y cam adeiladu SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: hailadeiladu hidlydd periedig o disgrifiwr a brastrawst a berir gan y galwyr. Rhaid i'r galwyr ddilysu crc32 allanol a hyd yn gyntaf.
 - `Scratch::with_capacity(key_n)`: cadw lle am storfa ddefnyddadwy. Mae `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` yn ailddefnyddio'r un storfa, yn osgodi ail-dyrannu darlleniad peeling pob rhaniad. Nid yw'r storfa yn cael ei sêfïaleiddio; mae darlleniad adeiladu pur tua 26 B/allwedd, a 34 B/allwedd gyda buffor hash.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (neu `with_key_count_and_bits`): adeiladwr hidlydd Bloom blociau wedi'u cysoni i 64 bait ar gyfer adeiladu un-lwybr llifol; mae `push_hash` yn gosod bitiau'n uniongyrchol heb storio'r array hashiau cyfan yn y gache, ac mae `finish()` yn dychwelyd `None` pan fo'r mewnbwn yn wag. Gellir defnyddio `byte_len_for_keys` i amcangyfrif nifer y meintiau i'w neilltuo ymlaen llaw.
 
 ### Ymholiad
 
@@ -147,4 +160,4 @@ Gall adeiladu Binary Fuse fethu ar fewnbwn gromus, yn dychwelyd `Error::BuildFai
 
 Ni ellir canfod difrod cynwys brastrawst trwy ddilysu cyfluniad yn unig. Rhaid i'r darllenydd ddilysu crc32 allanol yn gyntaf, yna alw `Ref::from_parts`; os caiff dilysu ei heidio, gall allwedd sy'n bresennol gael ei gwyro yn absennol. Mae cyfluniad ansymudol yn dychwelyd `Error::InvalidLayout` neu `Error::LengthMismatch`.
 
-Mae'r gweithrediad yn dibynnu ar [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) a [ihash](https://crates.io/crates/ihash), pob un ar gael ar gyfer `no_std`.
+Mae'r gweithrediad yn dibynnu ar [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) a [ihash](https://crates.io/crates/ihash), ac mae pob un yn addas ar gyfer `no_std`. Pan fydd y nodwedd `std` wedi'i galluogi, mae `FastLocalBloom`, `FastBloom` a `Ribbon` yn galluogi cyflymu fector ar draws platfformau yn awtomatig drwy `fearless_simd`; os na chawn ei galluogi, maent yn dychwelyd at y llwybr scalar.

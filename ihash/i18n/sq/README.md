@@ -11,13 +11,13 @@ Hashimi i përgjithshëm jo-kriptografik shpesh përballet me dy lloje kompromis
 
 `ihash` ofron përmbledhje me konsistencë prefiksi 32 / 64 / 128 / 256-bit, rrjedhë çelësash në transmetim me gjatësi arbitrare dhe gjendje tabele hash prej 8 bajtësh.
 
-Dalja është bit-për-bit e barabartë ndërmjet `x86_64`, `x86`, `aarch64`, rezervës skalare T-table të integruar ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) dhe vektorëve softuerikë vetëm CPU ([fearless_simd](https://docs.rs/fearless_simd)); mbështet `#![no_std]` dhe eksportimin e C ABI.
+Prodhimet janë të barabarta bit për bit midis `x86_64`, `x86`, `aarch64`, rezervës së brendshme skolare T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) dhe vektorëve softuerikë të pastër të CPU-së ([fearless_simd](https://docs.rs/fearless_simd)); mbështetet `#![no_std]` dhe eksporti me ABI të C-së.
 
 ${ ./bench/overview.md }
 
 ## Përdorimi
 
-Kodi i plotë i shembullit shihni [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), komanda ekzekutimi:
+Kodi i plotë i shembullit gjendet te [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); komanda për ekzekutim:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Pse duhet aktivizuar?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, implementon `std::io::Read` kur `std` është aktivizuar
 - `IHasher`: `new()`, `finish_u128()`, implementon `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (nën `std` është farë e rastësishme e pavarur për çdo thread, nën `no_std` kthehet në farën `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (ofrohen kur aktivizohet `std`, mbështesin `new()` dhe `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (kur `std` është aktivizuar, ofrohen bazuar në `hashbrown`; mbështesin `new()` dhe `with_capacity(cap)`)
 
 ### Moduli me farë eksplicite
 
@@ -127,7 +127,7 @@ Kur jepet një farë fikse `u64`, thirrni funksionin përkatës nën `ihash::see
 ### Fallback thjesht softuerik dhe ndërfaqja C
 
 - `ihash::cpu` (kërkon veçorinë `cpu`): pasqyron të gjitha funksionet e modulit rrënjë, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (kërkon `std`, ndan `HashMapExt` / `HashSetExt` e modulit rrënjë) dhe nënmodulin `cpu::seed`, dhe ofron për funksionet e lira, `Stream`, `IHasher`, `IBuildHasher` dhe konstruktorët e koleksioneve me farë hyrjet `*_with_level`, `with_level` dhe `from_root_with_level` që specifikojnë `fearless_simd::Level`.
-- `ihash::c` (kërkon veçorinë `c`): eksporton simbole C ABI në përputhje me skedarin header [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` dhe hyrjet përkatëse `*_seed`); mund të ekzekutoni `cargo rustc -p ihash --release --features c --crate-type staticlib` për të ndërtuar bibliotekë statike.
+- `ihash::c` (kërkon veçorinë `c`): eksporton simbole ABI të C-së që përputhen me header-in [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` dhe hyrjet përkatëse `*_seed`); mund të ndërtohet një bibliotekë statike duke ekzekutuar `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Flamujt e veçorive
 
@@ -247,12 +247,12 @@ Gjysma e lartë 256-bitëshe `hi` aktivizohet sipas nevojës përmes gjenerikut 
 
 - Bashkimi AES me dy semantika: në kohë përpilimi `AesMode` dallon `PreXor` (`aarch64` makro-fuzion native `aese + aesmc` dhe T-table skalare) nga `PostXor` (`x86` / `x86_64` rendi i fuzionit XOR native `aesenc` / `aesenclast`), cikli i nxehtë nuk fut instruksione shtesë XOR.
 - Inline statik dhe dërgim në kohë ekzekutimi: nën `std` dërgohet sipas nevojës te `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` ose T-table skalare; kur `x86` / `x86_64` aktivizojnë në kohë përpilimi `+aes,+sse2`, `0..=128 B` bëhet direkt inline, ndërsa `> 128 B` përsëri përmirësohet automatikisht në backend më të gjerë sipas zbulimit në kohë ekzekutimi.
-- Vektor pur softwere ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` përdor T-table skalar 4×1 KiB me aligjim 64 bajt ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` përdor bllokim me shirita 4 / 8 drejta, `> 2048 B` çdo parti me 32 grupe shiritash dyfishe rrotullojnë në vend 4 grupe prera 64B të gjendjes, duke shtyrë 16 drejta gjendje për të eliminuar derdhjen e regjistrit; `>= 64 B` dalja e rrjedhshme përdor 4 blloqe paralele 3 rrufe SIMD CTR; bazuar në [fearless_simd](https://docs.rs/fearless_simd) me shpërndarje pa kushtëzim kompjutimi platforme, backendet e kërkimit të tabelës me bajta të gjerë (NEON `TBL4`, AVX-512, WASM) përdorin S-box tabelë të plotë, AVX2 / SSE4.2 përdorin kërkim tabela me strukturë kullëse në fushën e përbërë `GF((2^4)^2)`, në mungesë të përzënies së bajteve nga hardware kthehet automatikisht te T-table skalar, rezultati identik bit për bit.
+- Vektorë softuerikë të pastër ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): për `<= 128 B` përdoret T-table skolare me 4×1 KiB, e rreshtuar në 64 bajte ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); për `129..=2048 B` përdoret ndarje në blloqe me shirita 4/8-rrugësh; për `> 2048 B`, çdo grup prej 32 shiritash dyfishe përparon në vend duke rrotulluar 16 rrugë gjendjeje nga 4 grupe 64B për të eliminuar mbipopullimin e regjistrave; për dalje rrjedhëse `>= 64 B` përdoren 4 blloqe paralele me 3 rrethe SIMD CTR; shpërndarja bëhet pa kushte platforme bazuar në [fearless_simd](https://docs.rs/fearless_simd): backend-i i tabelimit me bajte të gjera (NEON `TBL4`, AVX-512, WASM) përdor S-box me tabelë të plotë; AVX2 / SSE4.2 përdorin tabelim piramidal në fushën e përbërë `GF((2^4)^2)`; kur nuk ka përzgjidhje bajtesh në harduer, kthehet automatikisht te T-table skolare, me rezultate të barabarta bit për bit.
 
 ### Gjendja e tabelës hash dhe izolimi i farës
 
 `IHasher` e kompreson gjendjen rrjedhëse në një `u64` të vetëm 8-bajtësh: shkrimet e numrave të plotë me gjatësi fikse dhe slice-eve `0..=64 B` ndjekin rrugën e shpejtë të shumëzimit të palosur 64×64->128 bitësh, ndërsa shkrimet e slice-eve `> 64 B` kthehen në rrugën kryesore AES 64-bitëshe (dalja 128-bitëshe `finish_u128` kryen edhe një shumëzim të palosur mbi gjendjen për të gjeneruar 64 bitët e lartë).
 
-Kur aktivizohet `std`, `IBuildHasher::default()` nga sloti i farës i inicializuar nga `RandomState` lokal i thread-it ekzekuton hap me raport të artë pa bllokim dhe derivon me palosje farën e pavarur për çdo tabelë, duke ruajtur madhësinë 8-bajtëshe të gjendjes dhe njëkohësisht duke rezistuar ndaj përmbytjes hash përtej çelësave/tabelave (testet krahasuese shih [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Kur `std` është aktivizuar, `IBuildHasher::default()` merr nga sloti i semencës i inicializuar me `RandomState` lokal për thread-in, ekzekuton hapin me raportin e artë pa kyçje dhe me shkurrim derivon semencë të pavarura për secilën tabelë; duke ruajtur vëllimin e gjendjes prej 8 bajtesh, kundërshton përmbytjet e hasheve ndërmjet çelësave/tabelave (testi krahasues: [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

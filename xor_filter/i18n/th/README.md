@@ -30,6 +30,18 @@
 
 <!-- BENCH:END -->
 
+### การเปรียบเทียบการเร่งความเร็วด้วยเวกเตอร์ข้ามแพลตฟอร์ม
+
+ทดสอบจริงบน Apple M2 Max โดยใช้ `cargo +nightly bench -p xor_filter --bench simd` (คีย์ 262144 รายการ, การค้นหา 100,000 ครั้ง, ผลลัพธ์ของทุกเส้นทางทั้งแบบเวกเตอร์และแบบสเกลาร์เหมือนกันทุกประการ):
+
+- `FastLocalBloom` เมื่อพบคีย์: สเกลาร์ 197.35 M query/s, เวกเตอร์ 368.69 M query/s, แบบกลุ่ม 405.07 M query/s
+- `FastLocalBloom` เมื่อไม่พบคีย์: สเกลาร์ 72.76 M query/s, เวกเตอร์ 379.43 M query/s, แบบกลุ่ม 429.46 M query/s
+- `Ribbon` 7 บิต เมื่อพบคีย์: สเกลาร์ 22.09 M query/s, เวกเตอร์ 93.79 M query/s, แบบกลุ่ม 110.89 M query/s
+- `Ribbon` 7 บิต เมื่อไม่พบคีย์: สเกลาร์ 22.57 M query/s, เวกเตอร์ 93.92 M query/s, แบบกลุ่ม 112.53 M query/s
+- `Ribbon` 8 บิต เมื่อพบคีย์: สเกลาร์ 26.56 M query/s, เวกเตอร์ 175.78 M query/s, แบบกลุ่ม 247.82 M query/s
+- `Ribbon` 8 บิต เมื่อไม่พบคีย์: สเกลาร์ 26.70 M query/s, เวกเตอร์ 175.50 M query/s, แบบกลุ่ม 253.93 M query/s
+- `Bf8` การสำรวจแบบกลุ่ม: เมื่อพบคีย์ 1046.87 M query/s, เมื่อไม่พบคีย์ 982.24 M query/s
+
 "pre-hash" หมายถึง input เป็น `u64` จาก `ihash::hash64` แล้ว ตัวกรองทำเพียง bit rotation ตาม seed หนึ่งครั้ง ไม่คำนวณ hash เต็ม เมื่อเปรียบเทียบกับ `xorf` กับ `xorfilter-rs` ให้ดูบรรทัดนี้ ทั้งสามวัดเฉพาะตัวกรองเอง "ihash key" รวมค่า hash ต่อคีย์ เป็นเวลา end-to-end ตั้งแต่คีย์ดิบเข้าตัวกรอง
 
 เส้นทาง query ต่อมึงคีย์อ่าน fingerprint 3 ครั้งคงที่, XOR 3 ครั้ง, เปรียบเทียบ 1 ครั้ง ไม่มี branch query batch 4 ทางจะ interleave การอ่าน 12 ครั้ง พาร์ทิชันเล็กที่อยู่ใน L1 จะเร็วขึ้นประมาณ 10% เมื่อเทียบกับการ query ทีละตัว
@@ -91,6 +103,7 @@ fn main() -> Result<(), xor_filter::Error> {
 - `Bf8::from_sorted_hashes(&hashes)`: ต้องเป็นลำดับเพิ่มอย่างเคร่งครัด ประหยัดการ sort และ copy เหมาะกับ hash ที่ sort ไว้แล้วในขั้นตอน build SST
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: สร้าง filter owned ขึ้นใหม่จาก descriptor กับ fingerprint ของ caller caller ต้องตรวจสอบ crc32 กับความยาวของชั้นนอกก่อน
 - `Scratch::with_capacity(key_n)` สำรองพื้นที่ scratch ที่ reuse ได้ `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` ใช้ scratch ชุดเดียวกัน หลีกเลี่ยงการจัดสรร peeling array ซ้ำทุกพาร์ทิชัน scratch ไม่ serialize แถว build ล้วนประมาณ 26 B/key รวม hash buffer ประมาณ 34 B/key
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (หรือ `with_key_count_and_bits`): ตัวสร้างบลูมฟิลเตอร์แบบบล็อกที่จัดเรียง 64 ไบต์สำหรับการสร้างแบบสตรีมมิงในหนึ่งรอบ; เมื่อเรียก `push_hash` จะตั้งค่าบิตโดยตรงโดยไม่เก็บแคชอาร์เรย์แฮชทั้งหมด, `finish()` จะคืนค่า `None` เมื่อไม่มีข้อมูลนำเข้า, และสามารถใช้ `byte_len_for_keys` เพื่อประมาณจำนวนไบต์ที่ต้องจัดสรรล่วงหน้า。
 
 ### Query
 
@@ -147,4 +160,4 @@ fn main() -> Result<(), xor_filter::Error> {
 
 ความเสียหายของเนื้อหา fingerprint ตรวจไม่พบได้จากการ validate layout อย่างเดียว ฝั่งอ่านต้องตรวจสอบ crc32 ของชั้นนอกก่อน แล้วค่อยเรียก `Ref::from_parts`; ถ้าข้ามการตรวจสอบอาจทำให้คีย์ที่มีอยู่ถูกตัดสินว่าไม่มี layout ไม่ตรงกันคืนค่า `Error::InvalidLayout` หรือ `Error::LengthMismatch`
 
-การนำไปใช้ขึ้นอยู่กับ [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) และ [ihash](https://crates.io/crates/ihash) ซึ่งทั้งหมดสามารถใช้กับ `no_std` ได้
+โค้ดต้องพึ่งพา [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) และ [ihash](https://crates.io/crates/ihash) ซึ่งทั้งหมดสามารถใช้งานใน `no_std` ได้ เมื่อเปิดใช้งานฟีเจอร์ `std` ตัว `FastLocalBloom`, `FastBloom` และ `Ribbon` จะเปิดใช้งานการเร่งความเร็วด้วยเวกเตอร์ข้ามแพลตฟอร์มโดยอัตโนมัติผ่าน `fearless_simd` หากไม่เปิดใช้งานจะกลับไปใช้โค้ดแบบสเกลาร์แทน。

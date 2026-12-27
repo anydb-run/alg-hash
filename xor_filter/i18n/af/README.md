@@ -30,6 +30,18 @@ Maak nie van `std` afhanklik nie, gebruik net `alloc`. Die filter is nie selfbes
 
 <!-- BENCH:END -->
 
+### Vergelyking van platformoorskrydende vektorversnelling
+
+Uitvoer met `cargo +nightly bench -p xor_filter --bench simd` op ’n Apple M2 Max (262 144 sleutels, 100 000 navrae; resultate van alle vektor- en skalêre paaie is volledig identies):
+
+- `FastLocalBloom`-treffer: skalêr 197.35 M navrae/s, vektor 368.69 M navrae/s, batch 405.07 M navrae/s
+- `FastLocalBloom`-mislukking: skalêr 72.76 M navrae/s, vektor 379.43 M navrae/s, batch 429.46 M navrae/s
+- `Ribbon` 7-bit-treffer: skalêr 22.09 M navrae/s, vektor 93.79 M navrae/s, batch 110.89 M navrae/s
+- `Ribbon` 7-bit-mislukking: skalêr 22.57 M navrae/s, vektor 93.92 M navrae/s, batch 112.53 M navrae/s
+- `Ribbon` 8-bit-treffer: skalêr 26.56 M navrae/s, vektor 175.78 M navrae/s, batch 247.82 M navrae/s
+- `Ribbon` 8-bit-mislukking: skalêr 26.70 M navrae/s, vektor 175.50 M navrae/s, batch 253.93 M navrae/s
+- `Bf8`-batchondersoek: treffer 1046.87 M navrae/s, mislukking 982.24 M navrae/s
+
 “Vooraf-gehash” beteken die invoer is reeds 'n `u64` van `ihash::hash64`; die filter doen net een bisrotasie volgens die seed en bereken nie weer die volledige hash nie. Kyk na hierdie ry wanneer met `xorf` en `xorfilter-rs` vergelyk word; al drie meet net die filter self. “ihash key” sluit die hashingkoste per sleutel in en verteenwoordig die end-tot-end tyd vanaf die rou sleutelbytes tot in die filter.
 
 Die soekpad het per sleutel 'n vaste 3 vingerafdruklees, 3 XOR en een vergelyking, sonder vertakking. 4-rigting bondelsoektogte rangskik die 12 lesings ineengestrengel; klein partisies is ongeveer 10% vinniger as individuele soektogte wanneer dit in L1 is.
@@ -91,6 +103,7 @@ Dieselfde sleutel moet tydens skryf en soek dieselfde hashfunksie gebruik. Die s
 - `Bf8::from_sorted_hashes(&hashes)`: vereis streng toenemende volgorde, spaar sortering en kopiëring, geskik vir hashes wat reeds in die SST-boufase georden is.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: herbou 'n owned-filter uit die beskrywer en vingerafdrukke wat die oproeper besit. Die oproeper moet eers die buitenste crc32 en lengte valideer.
 - `Scratch::with_capacity(key_n)` reserveer herbuikbare tydelike berging. `from_keys_with`, `try_from_hashes_with` en `from_sorted_hashes_with` hergebruik dieselfde tydelike berging en vermy dat die peeling-skikking vir elke partisie hertoegewys word. Die tydelike berging word nie geserialiseer nie; die suiwer bou-skikking is ongeveer 26 B/key, en met hashbuffer ongeveer 34 B/key.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (of `with_key_count_and_bits`): ’n 64-baie-uitgeligte, blokgewyse Bloom-filterbouer wat vir stroomgebaseerde eenpass-konstruksie bedoel is; `push_hash` stel bits direk sonder om die volledige hash-tabel te kas, `finish()` gee `None` terug by leë invoer, en `byte_len_for_keys` kan vooraf gebruik word om die toewysingsgrootte in byte te skat.
 
 ### Soek
 
@@ -147,4 +160,4 @@ Binary Fuse-bou kan onder uiterste invoer misluk en `Error::BuildFailed` terugge
 
 Beskadigde vingerafdrukinhoud kan nie deur uitlegvalidasie opgespoor word nie. Die leeskant moet eers die buitenste crc32 valideer en dan `Ref::from_parts` roep; om die validering oor te slaan kan 'n bestaande sleutel verkeerdelik as afwesig beskou word. 'n Uitleg wat nie ooreenstem nie, gee `Error::InvalidLayout` of `Error::LengthMismatch`.
 
-Die implementering maak staat op [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) en [ihash](https://crates.io/crates/ihash), wat almal vir `no_std` gebruik kan word.
+Implementering is afhanklik van [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) en [ihash](https://crates.io/crates/ihash), wat almal in `no_std` gebruik kan word. Wanneer die `std`-kenmerk geaktiveer word, aktiveer `FastLocalBloom`, `FastBloom` en `Ribbon` outomaties kruisplatform-vektorversnelling via `fearless_simd`; wanneer dit nie geaktiveer word nie, val dit terug op 'n skalêre implementering.

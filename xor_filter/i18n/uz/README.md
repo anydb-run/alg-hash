@@ -30,6 +30,18 @@ Yozishda kalitlar `u64` ga hashlanib jadval tuziladi; o'qish faqat "aniq mavjud 
 
 <!-- BENCH:END -->
 
+### Ko‘p platformali vektor tezlatishini taqqoslash
+
+`cargo +nightly bench -p xor_filter --bench simd` yordamida Apple M2 Max’da amalda sinovdan o‘tkazildi (262144 ta kalit, 100 mingta qidiruv; barcha vektor va skalyar yo‘llar natijalari to‘liq mos):
+
+- `FastLocalBloom` mos keldi: skalyar 197.35 M qidiruv/s, vektor 368.69 M qidiruv/s, to‘plamli 405.07 M qidiruv/s
+- `FastLocalBloom` mos kelmadi: skalyar 72.76 M qidiruv/s, vektor 379.43 M qidiruv/s, to‘plamli 429.46 M qidiruv/s
+- `Ribbon` 7 bitli mos kelish: skalyar 22.09 M qidiruv/s, vektor 93.79 M qidiruv/s, to‘plamli 110.89 M qidiruv/s
+- `Ribbon` 7 bitli mos kelmaslik: skalyar 22.57 M qidiruv/s, vektor 93.92 M qidiruv/s, to‘plamli 112.53 M qidiruv/s
+- `Ribbon` 8 bitli mos kelish: skalyar 26.56 M qidiruv/s, vektor 175.78 M qidiruv/s, to‘plamli 247.82 M qidiruv/s
+- `Ribbon` 8 bitli mos kelmaslik: skalyar 26.70 M qidiruv/s, vektor 175.50 M qidiruv/s, to‘plamli 253.93 M qidiruv/s
+- `Bf8` to‘plamli tekshiruv: mos kelish 1046.87 M qidiruv/s, mos kelmaslik 982.24 M qidiruv/s
+
 "Old hash" — kiritma allaqachon `ihash::hash64` ning `u64` qiymati ekanini bildiradi; filtr faqat seed asosida bitta marta bit burilishini bajaradi va to'liq hashni qayta hisoblamaydi. `xorf`, `xorfilter-rs` bilan taqqoslashda aynan shu qatordan foydalaning — uchala ham faqat filtrning o'zini o'lchaydi. "ihash key" har bir kalit uchun hash xarajatini o'z ichiga oladi va asl kalit baytlaridan filtrga kirishgacha bo'lgan uchdan uchga (end-to-end) vaqtni ifodalaydi.
 
 So'rov yo'li har bir kalit uchun doimiy ravishda 3 marta fingerprint o'qish, 3 marta XOR, bitta taqqoslashni bajaradi, shoxlanish yo'q. 4 yo'nalishli to'plam so'rov 12 ta o'qishni almastirib joylashtiradi; kichik partitsiya L1 da bo'lganda alohida so'rovga nisbatan taxminan 10% tezroq.
@@ -91,6 +103,7 @@ Bir xil kalit yozish va so'rovda bir xil hash funksiyasidan foydalanishi shart. 
 - `Bf8::from_sorted_hashes(&hashes)`: qat'iy o'suvchi tartibni talab qiladi, tartiblash va nusxalashni bekor qiladi; SST qurilish bosqichida allaqachon tartiblangan hash uchun mos.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: chaqiruvchiga tegishli deskriptor va fingerprint asosida owned filtrni qayta tiklaydi. Chaqiruvchi avval tashqi crc32 va uzunlikni tekshirishi kerak.
 - `Scratch::with_capacity(key_n)`: qayta ishlatiladigan vaqtinchalik joy ajratadi. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` bir xil vaqtinchalik joydan qayta foydalanadi, har bir partitsiya uchun peeling massivi qayta ajralib tushilishidan saqlaniladi. Vaqtinchalik joy serializatsiya qilinmaydi; sof qurilish massivi ≈ 26 B/key, hash buferi bilan ≈ 34 B/key.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (yoki `with_key_count_and_bits`): oqimli bir o‘tishli qurish uchun mo‘ljallangan, 64 baytga moslashtirilgan blokli Blum filtri qurilmasi; `push_hash` chaqiruvi to‘liq xesh massivini keshlamay, bitlarni bevosita belgilaydi, `finish()` esa bo‘sh kirishda `None` qaytaradi. Ajratiladigan bayt sonini oldindan baholash uchun `byte_len_for_keys` dan foydalanish mumkin.
 
 ### So'rov
 
@@ -147,4 +160,4 @@ Binary Fuse qurilishi cheklovli kiritmalarda xatoga uchraydi va `Error::BuildFai
 
 Fingerprint mazmunidagi buzilish layout tekshiruvi orqali aniqlanmaydi. O'qish tomoni avval tashqi crc32 ni tekshirishi, so'ngra `Ref::from_parts` ni chaqirishi kerak; tekshiruv o'tkazib yuborilsa mavjud kalit "mavjud emas" deb xato aniqlanishi mumkin. Layout mos bo'lmasa `Error::InvalidLayout` yoki `Error::LengthMismatch` qaytariladi.
 
-Implementatsiya [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) va [ihash](https://crates.io/crates/ihash) ga bog'liq; barchasi `no_std` uchun ishlatilishi mumkin.
+Ishlab chiqish [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) va [ihash](https://crates.io/crates/ihash) ga bog‘liq bo‘lib, ularning barchasidan `no_std` muhitida foydalanish mumkin. `std` xususiyati yoqilganda, `FastLocalBloom`, `FastBloom` va `Ribbon` `fearless_simd` orqali ko‘p platformali vektor tezlatishini avtomatik ravishda yoqadi; u o‘chirilganda esa skalyar amalga oshirishga o‘tadi.

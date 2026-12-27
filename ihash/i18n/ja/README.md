@@ -11,13 +11,13 @@ AESラウンド関数ベースのクロスプラットフォーム非暗号化�
 
 `ihash` は 32 / 64 / 128 / 256 ビットのプレフィックス整合ダイジェスト、任意長のストリーミング鍵ストリーム、8バイトのハッシュテーブル状態を提供します。
 
-出力は`x86_64`、`x86`、`aarch64`、内蔵スカラーT-tableフォールバック（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）と純CPUソフトウェアベクトル（[fearless_simd](https://docs.rs/fearless_simd)）の間でビット単位で等しく、`#![no_std]`とC ABIエクスポートをサポート。
+`x86_64`、`x86`、`aarch64`、組み込みスカラー T-table バックエンド（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）および純粋 CPU ソフトウェア SIMD（[fearless_simd](https://docs.rs/fearless_simd)）間でビット単位で一致しており、`#![no_std]` と C ABI エクスポートに対応します。
 
 ${ ./bench/overview.md }
 
 ## 使用
 
-完全なサンプルコードは [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) を参照、実行コマンド：
+完全なサンプルコードは [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) を参照してください。実行コマンド：
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`：`Stream::new(data)`、`Stream::from_root(root)`、`root()`、`position()`、`seek(pos)`、`fill(out)`、`xor_keystream(buf)`、`std` 有効時に `std::io::Read` を実装
 - `IHasher`：`new()`、`finish_u128()`、`core::hash::Hasher` を実装
 - `IBuildHasher`：`new()`、`default()`（`std`下ではスレッドごとにランダムな独立シード、`no_std`下ではシード`0`にフォールバック）
-- `HashMap<K, V>`、`HashSet<T>`、`HashMapExt`、`HashSetExt`（`std`有効時に提供され、`new()`と`with_capacity(cap)`をサポート）
+- `HashMap<K, V>`、`HashSet<T>`、`Entry`、`OccupiedEntry`、`VacantEntry`、`HashMapExt`、`HashSetExt`（`std` 有効時は `hashbrown` ベースで提供され、`new()` および `with_capacity(cap)` をサポート）
 
 ### 明示的シードモジュール
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### 純ソフトウェアフォールバックと C インターフェース
 
 - `ihash::cpu`（フィーチャー`cpu`が必要）：ルートモジュールの全関数、`Stream`、`IHasher`、`IBuildHasher`、`HashMap` / `HashSet`（`std`が必要で、ルートモジュールの`HashMapExt` / `HashSetExt`を共用）および`cpu::seed`サブモジュールをミラーし、自由関数、`Stream`、`IHasher`、`IBuildHasher`とシード付きコレクション構築に対して、指定した`fearless_simd::Level`の`*_with_level`、`with_level`および`from_root_with_level`エントリを提供します。
-- `ihash::c`（フィーチャー`c`が必要）：ヘッダーファイル[`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h)と一致するC ABIシンボル（`ihash_hash32`、`ihash_hash64`、`ihash_hash128`、`ihash_hash128_out`、`ihash_hash256`、`ihash_hash_xof`、`ihash_xor_stream`および対応する`*_seed`エントリ）をエクスポートし、`cargo rustc -p ihash --release --features c --crate-type staticlib`を実行して静的ライブラリをビルドできます。
+- `ihash::c`（`c` 機能が必要）：ヘッダーファイル [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) と一致する C ABI シンボル（`ihash_hash32`、`ihash_hash64`、`ihash_hash128`、`ihash_hash128_out`、`ihash_hash256`、`ihash_hash_xof`、`ihash_xor_stream` および対応する `*_seed` エントリ）をエクスポートします。`cargo rustc -p ihash --release --features c --crate-type staticlib` を実行して静的ライブラリをビルドできます。
 
 ## フィーチャーフラグ
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - 双意味AES融合：コンパイル時に`AesMode`で`PreXor`（`aarch64`ネイティブ`aese + aesmc`のマクロ融合とスカラーT-table）と`PostXor`（`x86` / `x86_64`ネイティブ`aesenc` / `aesenclast`）のXOR融合順序を区別し、ホットループに追加のXOR命令を導入しません。
 - 静的インラインと実行時ディスパッチ：`std`下では必要に応じて`AVX-512F + VAES`、`AVX2 + VAES`、`AVX + AES`、`SSE2 + AES`、`ARMv8 AES + NEON`またはスカラーT-tableへディスパッチします。`x86` / `x86_64`でコンパイル時に`+aes,+sse2`を有効にすると、`0..=128 B`は直接インライン化され、`> 128 B`も実行時検出によりより広いバックエンドへ自動アップグレードされます。
-- 純ソフトウェアベクタ（[ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)）：`<= 128 B` は 64 バイト境界に整列された 4×1 KiB のスカラー T-table（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）を使用；`129..=2048 B` は 4 / 8 ウェイのストライプ分割ブロックを使用し、`> 2048 B` では各バッチ 32 組のダブルストライプに対して 4 組の 64B 状態スライスをインプレースでローテートしながら 16 ウェイ状態を進めることでレジスタスピルを排除；`>= 64 B` のストリーミング出力は 4 ブロック並列の 3 ラウンド SIMD CTR を使用；[fearless_simd](https://docs.rs/fearless_simd) により、プラットフォームごとの条件付きコンパイル分派を一切伴わないディスパッチを実現し、ワイドバイト・ルックアップ・バックエンド（NEON `TBL4`、AVX-512、WASM）は全テーブル S-box を使用、AVX2 / SSE4.2 は `GF((2^4)^2)` の複合体タワー方式テーブル参照を使用、ハードウェアのバイトシャッフルがない場合はスカラー T-table に自動フォールバックし、結果はビット単位で一致します。
+- 純粋ソフトウェア SIMD（[ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)）：`<= 128 B` は 64 バイトアライメントの 4×1 KiB スカラー T-table（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）を使用。`129..=2048 B` は 4 / 8 ウェイストライプ分割を使用。`> 2048 B` はバッチごとに 32 組のダブルストライプで 4 組の 64B 状態スライスをインプレースローテーションし 16 ウェーステートを推進してレジスタオーバーフローを解消。`>= 64 B` のストリーミング出力は 4 ブロック並列 3 ラウンド SIMD CTR を使用。[fearless_simd](https://docs.rs/fearless_simd) によるプラットフォーム条件付きコンパイルゼロのディスパッチで、ワイドバイトテーブルルックアップバックエンド（NEON `TBL4`、AVX-512、WASM）はフルテーブル S-box を使用し、AVX2 / SSE4.2 は `GF((2^4)^2)` 複合体の階層テーブルルックアップを使用。ハードウェアのバイトシャッフルがない場合は自動的にスカラー T-table にフォールバックし、結果はビット単位で一致します。
 
 ### ハッシュテーブル状態とシード分離
 
 `IHasher`はストリーミング状態を単一の8バイト`u64`に圧縮します：固定長整数と`0..=64 B`スライス書き込みは64×64->128ビットフォールディング乗算のファストパスを使用し、`> 64 B`スライス書き込みはメインAES 64ビットパスへフォールバックします（128ビット出力`finish_u128`は状態に対してもう一度フォールディング乗算を行い上位64ビットを生成します）。
 
-`std`有効時、`IBuildHasher::default()`はスレッドローカルの`RandomState`で初期化されたシードスロットからロックフリーの黄金比ステッピングを実行し、フォールディング派生でテーブルごとの独立シードを生成します。8バイトの状態体積を保ちながら、キー跨ぎ/テーブル跨ぎのハッシュフラッドに耐えます（対照テストは[adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)を参照）。
+`std` 有効時、`IBuildHasher::default()` はスレッドローカルの `RandomState` で初期化されたシードスロットからロックフリーの黄金比ステップを実行し、折り畳みによって各テーブル固有のシードを派生します。8 バイトの状態サイズを維持したままキー間／テーブル間のハッシュフラッドに耐性を持たせます（対照テストは [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) 参照）。
 
 ${ ./bench/detail.md }

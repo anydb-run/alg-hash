@@ -11,13 +11,13 @@ AES raundfunktsioonil põhinev platvormidevaheline mittekrüptograafiline ressit
 
 `ihash` pakub 32 / 64 / 128 / 256-bitiseid prefiksiga kooskõlas olevaid räsisid, suvalise pikkusega voogavat võtmevoogu ja 8-baidist räsitabeli olekut.
 
-Väljund on bittide täpsusega võrdne `x86_64`-i, `x86`-i, `aarch64`-i, sisseehitatud skalaarse T-laua varuühikuga ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ja puhta protsessoripõhise pehme vektorarvutusega ([fearless_simd](https://docs.rs/fearless_simd)); toetab `#![no_std]` ja C ABI ekportimist
+Väljund on bit-tasemel võrdne `x86_64`, `x86`, `aarch64`, sisseehitatud skalaarse T-tabeli varuvõimaluse ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ja puhta CPU tarkvaravektorisatsiooni ([fearless_simd](https://docs.rs/fearless_simd)) vahel; toetab `#![no_std]` ning C ABI eksporti.
 
 ${ ./bench/overview.md }
 
 ## Kasutamine
 
-Täieliku näidiskoodi leiate [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); käsurea:
+Täielik näitekood: [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs); käivitamiskäsk:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Miks on vaja sisse lülitada?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; kui `std` on lubatud, implementeerib `std::io::Read`
 - `IHasher`: `new()`, `finish_u128()`, teostab `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (`std` korral iga lõimiku juhuslik sõltumatu seeme, `no_std` korral varuseeme `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (pakkutakse, kui `std` on lubatud; toetab `new()` ja `with_capacity(cap)`)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (funktsionaalsus `std` lubamisel pakutakse `hashbrown`-i põhjal; toetatakse `new()` ja `with_capacity(cap)`)
 
 ### Selgesõnalise seemnega moodul
 
@@ -127,7 +127,7 @@ Kuna antakse fikseeritud `u64` seeme, kutsuge vastavaid funktsioone `ihash::seed
 ### Puhtalt tarkvaraline varuvariant ja C-liides
 
 - `ihash::cpu` (nõuab omadust `cpu`): peegeldab juurmoduuli kõiki funktsioone, `Stream`-i, `IHasher`-i, `IBuildHasher`-i, `HashMap` / `HashSet` (nõuab `std`-i; jagab juurmoduuli `HashMapExt` / `HashSetExt`-i) ja `cpu::seed` alammoduuli ning pakub vabadele funktsioonidele, `Stream`-ile, `IHasher`-ile, `IBuildHasher`-ile ja seemega kogumikute konstruktoritele `fearless_simd::Level` määramise sissekäike `*_with_level`, `with_level` ja `from_root_with_level`
-- `ihash::c` (nõuab omadust `c`): eksportib päisefailiga [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) kooskõlas olevad C ABI sümbolid (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` ja vastavad `*_seed` sissekäigud); staatilise raamatukogu koostamiseks käivitage `cargo rustc -p ihash --release --features c --crate-type staticlib`
+- `ihash::c` (nõuab funktsiooni `c`): eksportib peafailiga [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) kooskõlas olevaid C ABI sümboleid (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` ning vastavad `*_seed` sisenemispunktid); staatilise teegi koostamiseks käivitage `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Funktsioonilipud
 
@@ -247,12 +247,12 @@ Allpool tähistab `F(x) = MixColumns(ShiftRows(SubBytes(x)))` täielikku võtmet
 
 - Kahe semantika AES sulandumine: kopeerikokkupandmisel eristatakse `AesMode` kaudu `PreXor` (`aarch64` natüürne `aese + aesmc` makrosulandumine ja skalaarne T-laud) ja `PostXor` (`x86` / `x86_64` natüürne `aesenc` / `aesenclast`) XOR-i sulandumise järjestust; kuum ring ei lisa lisat XOR-i käsklust
 - Statische paigaldamine ja tööluba edasi lülitamine: `std` korral vajadusel edasi lülitatakse `AVX-512F + VAES`-i, `AVX2 + VAES`-i, `AVX + AES`-i, `SSE2 + AES`-i, `ARMv8 AES + NEON`-i või skalaarse T-laua; `x86` / `x86_64` kopeerikokkupandmisel `+aes,+sse2` lubamisel, `0..=128 B` paigaldatakse otse, `> 128 B` jätab endiselt tööluba tuvastuse kaudu automaatselt laiemale tagaossale
-- Puhas tarkvaraline vektor ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` kasutab 64-baadiga joondatud 4×1 KiB skalaarset T-lauda ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` kasutab 4 / 8-rajalist riba-blokkeerimist; `> 2048 B` käib iga eraldi 32 kahe ribaga gruppi, pöörates paigale 4 rühma 64B olekuvilu, et edendada 16-rajalisi olekuid ja vältida registri ületäitmist; `>= 64 B` vooguväljund kasutab 4 blokki paralleelset 3-raudulist SIMD CTR-i; põhimõtteliselt [fearless_simd](https://docs.rs/fearless_simd) platvormitingimusteta kordistuse dispets; laia baadi tabeliuurimise tagakülg (NEON `TBL4`, AVX-512, WASM) kasutab täistabeli S-kasti, AVX2 / SSE4.2 kasutab `GF((2^4)^2)` komposiitvaldkonna tornikujulist tabeliuurimist; rieteralise baidi segamise puudumisel lülitub automaatselt tagasi skalaarsele T-leadale, tulemused on bitibiidsed.
+- Puhtad tarkvaravektorid ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` korral kasutatakse 64 baitide joondusega 4×1 KiB skalaarset T-tabelit ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` korral 4/8-tee ribaplokid; `> 2048 B` korral pööratakse iga 32-grupilise kahe ribaga eraldiseisvate 4×64B olekuplokide osas kohapeal 16-tee olekut, et kõrvaldada registeri ülevool; `>= 64 B` voogväljundis 4 ploki paralleelne 3-sammu SIMD CTR; [fearless_simd](https://docs.rs/fearless_simd) põhine platvormi tingimusteta kompileerimisaja jaotus – laiade baitide tabeliotsingu tagaosa (NEON `TBL4`, AVX-512, WASM) kasutab täistabeli S-boksi, AVX2 / SSE4.2 kasutab `GF((2^4)^2)` komposiitvälja tornstruktuurilist tabeliotsingut, riistvaralise baitide ümberpaigutamise puudumisel lülitatakse automaatselt tagasi skalaarsele T-tabelile; tulemused on bit-tasemel identsed.
 
 ### Ressitausta olek ja seeme isoleerimine
 
 `IHasher` kokkuvõtab voolu oleku üheks 8-baasiliseks `u64`-iks: kindlale pikkusele täisarvule ja `0..=64 B` lõike kirjutamisel kasutatakse 64×64->128-bitsi kokkuvõtte korrutamise kiirteed, `> 64 B` lõike kirjutamisel tagastatakse põhja AES 64-bitsi tee (128-bitsi väljund `finish_u128` teeb olekule üheks korrutamise kokkuvõtte, et genereerida ülemised 64 biti)
 
-`std` lubamisel lugemine `IBuildHasher::default()` lõimikulisest `RandomState` initsialiseeritud seeme pesast täidab lukuta kuldmärgi sammu ja kokkuvõtte tuletamist iga taule sõltumatut seemet, hoides 8-baasi oleku mahu korral vastandades võti/taula ressivahule (kontrollitest vt [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs))
+Funktsionaalsuse `std` lubamisel teostab `IBuildHasher::default()` lukustamata kuldse suhte sammustamist lõimelokaalses `RandomState`-ist pärit seemnepamal ning liidab selle, tuletades igale tabelile sõltumatu seemne, säilitades 8-baidise oleku mahu ning kaitstes võtmevahelise/tabelivahelise rüstimisvastase hüppelöögi eest (võrdluslik test: [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
 
 ${ ./bench/detail.md }

@@ -30,6 +30,18 @@ Chan eil e an eisimeil `std`, chan eil ach `alloc`. Chan eil an criathar fèin-m
 
 <!-- BENCH:END -->
 
+### Coimeas gunnaidh vectarach ioma-àrd-ùrlair
+
+Rinn deuchainn fìor air Apple M2 Max le `cargo +nightly bench -p xor_filter --bench simd` (262144 iuchair, 100,000 ceist; bha toraidhean nan slighean vectarach agus scalarach uile co-ionann):
+
+- `FastLocalBloom` buil: scalar 197.35 M query/s, vectar 368.69 M query/s, pasgan 405.07 M query/s
+- `FastLocalBloom` gun bhuil: scalar 72.76 M query/s, vectar 379.43 M query/s, pasgan 429.46 M query/s
+- `Ribbon` 7-bit buil: scalar 22.09 M query/s, vectar 93.79 M query/s, pasgan 110.89 M query/s
+- `Ribbon` 7-bit gun bhuil: scalar 22.57 M query/s, vectar 93.92 M query/s, pasgan 112.53 M query/s
+- `Ribbon` 8-bit buil: scalar 26.56 M query/s, vectar 175.78 M query/s, pasgan 247.82 M query/s
+- `Ribbon` 8-bit gun bhuil: scalar 26.70 M query/s, vectar 175.50 M query/s, pasgan 253.93 M query/s
+- `Bf8` rannsachadh pasganach: buil 1046.87 M query/s, gun bhuil 982.24 M query/s
+
 Tha “ro-hash” a' ciallachadh gu bheil an cuir-a-steach mar-thà na `u64` bho `ihash::hash64`, agus nach dèan an criathar ach aon chuairt-thionndadh bit le seed, gun a bhith a' tomhas an lìon hash. Nuair a thathar a' dèanamh coimeas ri `xorf`, `xorfilter-rs`, seall air an t-sreath seo, tha an triùir a' dèanamh deuchainn air a' chriathar fhèin a-mhàin. Tha “ihash key” a' gabhail a-steach cosgais hash gach iuchair, a' riochdachadh ùine ceann-gu-ceann bho bhithtean na h-iuchrach amh a' dol a-steach don chriathar.
 
 Tha an t-slighe ceist a' dèanamh 3 leughaidhean meur-lorg, 3 XOR agus aon choimeas stèidhichte air gach iuchair, gun gheugan. Bidh ceist bhaisteach 4-shligheach a' fighe 12 leughadh ri chèile, agus nuair a tha sgarraidhean beaga ann an L1 bidh i mu 10% nas luaithe na ceist aon-air-aon.
@@ -91,6 +103,7 @@ Feumaidh an aon iuchair an aon ghnìomh hash a chleachdadh nuair a sgrìobhar ag
 - `Bf8::from_sorted_hashes(&hashes)`: feumaidh e a bhith a' sìor-dhol suas gu teann, a' sàbhaladh seòrsachaidh agus lethbhric, freagarrach airson hash a tha mar-thà ann an òrdugh aig ìre togail SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: ath-thogaidh e criathar owned bhon tuairisgeul agus na meuran-lorg a tha aig a' phàrtaidh a chanas. Feumaidh am fear a chanas crc32 a-muigh agus am fad a dhearbhadh an-toiseach.
 - `Scratch::with_capacity(key_n)` glèidhidh e àite sealach a ghabhas ath-chleachdadh. Bidh `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` ag ath-chleachdadh an aon àite sealach, a' seachnadh sònrachadh a-rithist de na h-eagran peeling airson gach sgarraidh. Chan eil an t-àite sealach air a shreathachadh, tha na h-eagran togail fìor-ghlan mu 26 B/iuchair, le bufair hash mu 34 B/iuchair.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (no `with_key_count_and_bits`): togair àicse Bloom pasganach co-thaobhail 64-byte airson togail sruthach aon-sheachd; le `push_hash` cuir bit gu dìreach gun an t-sreath haisich iomlan a chumail ann an tasgadan; nuair a tha am cur-a-steach falamh, tillear `finish()` le `None`; faodar `byte_len_for_keys` a chleachdadh ro làimh gus an àireamh de bhaitan a dh'fheumar a mheasadh.
 
 ### Ceist
 
@@ -147,4 +160,4 @@ Faodaidh togail Binary Fuse fàiligeadh air cuir-a-steach fìor-àraidh, tillidh
 
 Chan urrainnear coirbeachd ann an susbaint nam meur-lorg a lorg le dearbhadh an dreach. Feumaidh an taobh leughaidh crc32 a-muigh a dhearbhadh an-toiseach, an uair sin `Ref::from_parts` a ghairm; ma thèid an dearbhadh a sgiobadh, dh'fhaodadh iuchair a tha ann a bhith air a meas mar rud nach eil ann. Ma tha an dreach mì-chòrdail tillidh `Error::InvalidLayout` no `Error::LengthMismatch`.
 
-Tha am buileachadh an eisimeil [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) agus [ihash](https://crates.io/crates/ihash), agus faodar an triùir a chleachdadh le `no_std`.
+Tha an coileanadh an urra ri [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) agus [ihash](https://crates.io/crates/ihash); faodar iad uile a chleachdadh ann an `no_std`. Nuair a chuirear an comas `std` air, cuiridh `FastLocalBloom`, `FastBloom` agus `Ribbon` gunnaidh vectarach ioma-àrd-ùrlair an gnìomh gu fèin-obrachail tro `fearless_simd`; mura tèid a chur air, tillear iad gu coileanadh scalarach.

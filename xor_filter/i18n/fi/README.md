@@ -30,6 +30,18 @@ Ei riipu `std`:sta, käyttää vain `alloc`:ia. Suodatin ei ole itsekuvaileva: d
 
 <!-- BENCH:END -->
 
+### Monialainen vektorikiihdytyksen vertailu
+
+Testattu Apple M2 Max -laitteella komennolla `cargo +nightly bench -p xor_filter --bench simd` (262144 avainta, 100 000 hakua; kaikkien vektoristen ja skalaaristen reittien tulokset ovat täysin identtiset):
+
+- `FastLocalBloom` osuma: skalaari 197.35 M hakua/s, vektori 368.69 M hakua/s, erä 405.07 M hakua/s
+- `FastLocalBloom` ohitus: skalaari 72.76 M hakua/s, vektori 379.43 M hakua/s, erä 429.46 M hakua/s
+- `Ribbon` 7 bittiä, osuma: skalaari 22.09 M hakua/s, vektori 93.79 M hakua/s, erä 110.89 M hakua/s
+- `Ribbon` 7 bittiä, ohitus: skalaari 22.57 M hakua/s, vektori 93.92 M hakua/s, erä 112.53 M hakua/s
+- `Ribbon` 8 bittiä, osuma: skalaari 26.56 M hakua/s, vektori 175.78 M hakua/s, erä 247.82 M hakua/s
+- `Ribbon` 8 bittiä, ohitus: skalaari 26.70 M hakua/s, vektori 175.50 M hakua/s, erä 253.93 M hakua/s
+- `Bf8` erähaku: osuma 1046.87 M hakua/s, ohitus 982.24 M hakua/s
+
 "Ennakkohašaus" tarkoittaa, että syöte on jo `ihash::hash64`:n `u64`-arvo; suodatin tekee vain yhden seed:n mukaisen bittikierroituksen eikä laske täyttä hašia. Vertailussa `xorf`:n ja `xorfilter-rs`:n kanssa katsotaan tätä riviä – kaikki kolme testaavat vain suodattimen itse. "ihash key" sisältää jokaisen avaimen hašauskustannuksen ja edustaa päästä päähän kulkua alkuperäisistä avaimen tavuista suodattimeen.
 
 Hakuropolussa jokainen avain tekee täsmälleen 3 sormenjälkilukua, 3 XOR:ää ja yhden vertailun – ei haaroituksia. 4-parallelinen erähaku järjestää 12 lukua vuorotellen, ja pienet osastot, jotka ovat L1-välimuistissa, ovat noin 10 % nopeampia kuin avain kerralla -haussa.
@@ -91,6 +103,7 @@ Sama avain on käytettävä samalla hašausfunktiolla sekä kirjoituksessa että
 - `Bf8::from_sorted_hashes(&hashes)`: edellyttää täydellisen nousevan järjestyksen, säästää lajittelu- ja kopioinnin, sopii SST-rakennusvaiheessa jo järjestetyille hašeille.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: rakentaa omistavan suodattimen kutsujan omista deskriptorista ja sormenjäljistä. Kutsujan on ensin validoitava ulompi crc32 ja pituus.
 - `Scratch::with_capacity(key_n)`: varaa uudelleenkäytettävän väliaikaisen muistin. `from_keys_with`, `try_from_hashes_with` ja `from_sorted_hashes_with` käyttävät samaa väliaikaista muistia, välttäen peeling-matriisin uudelleenallokoinnin jokaisella osastolla. Väliaikainen muisti ei serialisoida – pelkkä rakennusmatriisi on noin 26 B/avainta, hašipuskuri mukaan lukien noin 34 B/avainta.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (tai `with_key_count_and_bits`): 64 tavun kohdistuksella varustettu lohkomainen Bloomin suodattimen rakentaja, joka on tarkoitettu suoratoistoon perustuvaa yhden läpäisyn rakennusta varten; `push_hash` asettaa bitit suoraan ilman koko hash-taulukon välimuistiin tallentamista, `finish()` palauttaa tyhjällä syötteellä arvon `None`, ja allokaation tavumäärä voidaan arvioida etukäteen `byte_len_for_keys`:llä.
 
 ### Haku
 
@@ -147,4 +160,4 @@ Binary Fuse -rakennus voi epäonnistua ääritilanteen syötteiden kanssa ja pal
 
 Sormenjälkien sisällön vaurioita ei voi havaita asettelun validoinnilla. Lukupään on ensin validoitava ulompi crc32, ennen kuin kutsutaan `Ref::from_parts`:ia; validoinnin ohittaminen voi johtaa siihen, että olemassa oleva avain tulkitaan olemattomaksi. Asetteluristiriita palauttaa `Error::InvalidLayout`:n tai `Error::LengthMismatch`:n.
 
-Toteutus riippuu [libm](https://crates.io/crates/libm):sta, [thiserror](https://crates.io/crates/thiserror):sta ja [ihash](https://crates.io/crates/ihash):sta, ja kaikki toimivat `no_std`-ympäristössä.
+Toteutus riippuu moduuleista [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) ja [ihash](https://crates.io/crates/ihash), joita kaikki tukevat `no_std`-ympäristöä. Kun `std`-ominaisuus on otettu käyttöön, `FastLocalBloom`, `FastBloom` ja `Ribbon` aktivoivat automaattisesti monialaisen vektorikiihdytyksen `fearless_simd`:n avulla; ilman ominaisuutta toteuma palautuu skalaariseen.

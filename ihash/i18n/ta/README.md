@@ -11,13 +11,13 @@ AES சுற்றுச் செயல்பாடுகளின் அட�
 
 `ihash` 32 / 64 / 128 / 256 பிட் முன்னொட்டு-நிலைத்தன்மை கொண்ட டைஜெஸ்ட்கள், எந்த நீளத்திலும் உள்ள ஸ்ட்ரீமிங் கீஸ்ட்ரீம் மற்றும் 8 பைட் ஹாஷ் டேபிள் நிலையை வழங்குகிறது.
 
-`x86_64`, `x86`, `aarch64`, உள்ளமைக்கப்பட்ட ஸ்கேலர் T-table பின்துறை ஆதரவு ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) மற்றும் கூறு CPU மென்பொருள் வெக்டர் ([fearless_simd](https://docs.rs/fearless_simd)) ஆகியவற்றுக்கு இடையில் வெளியீடு பிட் வாரியாக சமமாக உள்ளது; `#![no_std]` மற்றும் C ABI ஏற்றுமதியை ஆதரிக்கிறது.
+`x86_64`, `x86`, `aarch64` ஆகியவற்றில் உள்ள உள்ளமைக்கப்பட்ட ஸ்கேலர் T-table பின்னணி ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) மற்றும் முழுமையான CPU மென்பொருள் வெக்டர் ([fearless_simd](https://docs.rs/fearless_simd)) ஆகியவற்றுக்கு இடையே பிட்-வாரியாகச் சமமாக இருக்கிறது; `#![no_std]` மற்றும் C ABI ஏற்றுமதியை ஆதரிக்கிறது.
 
 ${ ./bench/overview.md }
 
 ## பயன்பாடு
 
-முழு எடுத்துக்காட்டு குறியீடு [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) இல் காணலாம்; இயக்க கட்டளை:
+முழுமையான எடுத்துக்காட்டு குறியீட்டை [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) இல் காணலாம்; இயக்க உத்தரவு:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, `std` இயக்கப்பட்டிருக்கும்போது `std::io::Read` ஐ செயல்படுத்துகிறது
 - `IHasher`: `new()`, `finish_u128()`, `core::hash::Hasher` செயல்படுத்தல்
 - `IBuildHasher`: `new()`, `default()` (`std` இல் ஒவ்வொரு த்ரெட்டுக்கும் தனித்த சீரற்ற விதை; `no_std` இல் விதை `0` ஐ மீட்டமைக்கும்)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (`std` இயக்கப்பட்டால் வழங்கப்படும்; `new()` மற்றும் `with_capacity(cap)` ஆதரிக்கிறது)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (`std` இயக்கப்படும்போது `hashbrown` அடிப்படையில் வழங்கப்படுகின்றன; `new()` மற்றும் `with_capacity(cap)` ஆகியவற்றை ஆதரிக்கின்றன)
 
 ### வெளிப்படை விதை தொகுதி
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### தூய மென்பொருள் காப்பு மற்றும் C இடைமுகம்
 
 - `ihash::cpu` (அம்சம் `cpu` தேவை): மூல தொகுதியின் அனைத்து செயல்பாடுகள், `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (`std` தேவை; மூல தொகுதியின் `HashMapExt` / `HashSetExt` ஐப் பகிர்கிறது) மற்றும் `cpu::seed` துணைத்தொகுதியை பிரதிபலிக்கிறது (mirror); மேலும் விடுபாட்டு செயல்பாடுகள், `Stream`, `IHasher`, `IBuildHasher` மற்றும் விதையுடன் கூடிய சேகரிப்பு அமைப்புகளுக்கு குறிப்பிட்ட `fearless_simd::Level` ஐ பயன்படுத்தும் `*_with_level`, `with_level` மற்றும் `from_root_with_level` நுழைவுகளை வழங்குகிறது.
-- `ihash::c` (அம்சம் `c` தேவை): தலைப்பு கோப்பு [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) உடன் ஒத்த C ABI குறியீடுகளை (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` மற்றும் தொடர்புடைய `*_seed` நுழைவுகள்) ஏற்றுமதி செய்கிறது; நிலையான நூலகத்தை உருவாக்க `cargo rustc -p ihash --release --features c --crate-type staticlib` ஐ இயக்கலாம்.
+- `ihash::c` (`c` அம்சம் தேவை): தலைப்பு கோப்பு [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) உடன் ஒத்துப்போகும் C ABI சின்னங்களை ஏற்றுமதி செய்கிறது (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` மற்றும் அவற்றுக்குரிய `*_seed` நுழைவுகள்); நிலையான நூலகத்தைக் கட்டுவதற்கு `cargo rustc -p ihash --release --features c --crate-type staticlib` இயக்கலாம்.
 
 ## அம்சச் சுவிட்சுகள்
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - இரு பொருள் கொண்ட AES இணைப்பு: தொகுப்பு நேரத்தில் `AesMode` மூலம் `PreXor` (`aarch64` சொந்த `aese + aesmc` macro-இணைப்பு மற்றும் ஸ்கேலர் T-table) மற்றும் `PostXor` (`x86` / `x86_64` சொந்த `aesenc` / `aesenclast`) XOR இணைப்பு வரிசையை வேறுபடுத்துகிறது; ஹாட் சுழற்சிகளில் கூடுதல் XOR அறிவுறுத்தல்கள் சேர்க்கப்படாது.
 - நிலையான உட்பொதித்தல் மற்றும் இயக்க நேர பகிர்தல்: `std` இல் தேவைக்கேற்ப `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` அல்லது ஸ்கேலர் T-table க்கு பகிரப்படும்; `x86` / `x86_64` தொகுப்பு நேரத்தில் `+aes,+sse2` இயக்கப்பட்டால், `0..=128 B` நேரடியாக உட்பொதிக்கப்படும்; `> 128 B` இன்றும் இயக்க நேர கண்டறிதல் அடிப்படையில் அகலமான பின்துறைக்கு தானாக மேம்படுத்தப்படும்.
-- தூய மென்பொருள் வெக்டர் ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` 64-பைட் இணைப்பாணியில் 4×1 KiB ஸ்கேலார் T-பட்டை ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) வழி; `129..=2048 B` 4 / 8-லேன் ஸ்ட்ரைப் பிளாகிங், `> 2048 B` ஒவ்வொரு ஊட்டத்திலும் 32 இரட்டை ஸ்ட்ரைப் தொகுப்புகள் மூலம் 4 தொகுப்பு 64B நிலை ஸ்லைஸ்களை இடப்பெயர்ச்சி செய்து 16-லேன் நிலைகளை முன்னேற்றி ரிஜிஸ்டர் overflow-ஐ நீக்குகிறது; `>= 64 B` ஸ்ட்ரீமிங் ஆட்டபட் 4-பிளாக் இணை 3 சுழல் SIMD CTR; [fearless_simd](https://docs.rs/fearless_simd) அடிப்படையில் பிளாட்-சாரா நிபந்தனைக் கட்டுரை தளப்படுத்தல், அகல பைட் லுக-அப் பினர் (NEON `TBL4`, AVX-512, WASM) முழு பட்டை S-box, AVX2 / SSE4.2 `GF((2^4)^2)` சேர்க்கு புலம் கோபுரக் கட்டமைப்பு லுக-அப், கார்ட்பேட் பைட் shuffle இல்லாத போது தானாக ஸ்கேலார் T-பட்டைக்கு திரும்புகிறது, முடிவு பிட்-பிட் ஒத்திருக்கிறது.
+- முழுமையான மென்பொருள் வெக்டர் ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` என்பது 64-பைட் சீரமைப்புடன் 4×1 KiB ஸ்கேலர் T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) வழியாகச் செல்கிறது; `129..=2048 B` என்பது 4 / 8-வழி பட்டைப் பிரிப்பைப் பயன்படுத்துகிறது; `> 2048 B` என்பது ஒவ்வொரு தொகுதியிலும் 32 குழுக்கள், இரட்டைப் பட்டைகள் அடிப்படையில் 4 குழு 64B நிலைத் துண்டுகளை இடத்திலேயே சுழற்றி 16-வழி நிலைகளை முன்னேற்றி பதிவக வெளியேற்றத்தைத் தவிர்க்கிறது; `>= 64 B` ஸ்ட்ரீம் வெளியீடு 4 துண்டுகள் சமநேரத்தில் 3 சுற்று SIMD CTR வழியாகச் செல்கிறது; [fearless_simd](https://docs.rs/fearless_simd) அடிப்படையில் தள-சாரா நிபந்தனைக் கட்டுரைப்பிரிப்பு வழங்கப்படுகிறது; அகலப் பைட் அட்டைத் தேடல் பின்னணிகள் (NEON `TBL4`, AVX-512, WASM) முழு அட்டை S-box வழியாகச் செல்கின்றன; AVX2 / SSE4.2 `GF((2^4)^2)` சேர்க்கைப் புலத்தின் படிமுறை அட்டைத் தேடலைப் பயன்படுத்துகின்றன; வன்பொருள் பைட் மாற்றம் இல்லையெனில் தானாகவே ஸ்கேலர் T-table-க்குத் திரும்புகிறது; முடிவுகள் பிட்-வாரியாக ஒத்திருக்கின்றன.
 
 ### ஹாஷ் அட்டவணை நிலை மற்றும் விதை தனிமைப்படுத்தல்
 
 `IHasher` ஓட்ட நிலையை ஒற்றை 8 பைட் `u64` ஆக சுருக்கும்: நிலையான நீள முழு எண்கள் மற்றும் `0..=64 B` ஸ்லைஸ் எழுத்துகள் 64×64->128 பிட் மடிப்பு பெருக்கல் வேகப் பாதையில் செல்லும்; `> 64 B` ஸ்லைஸ் எழுத்துகள் பிரதான AES 64 பிட் பாதைக்கு மீட்சி செய்யும் (128 பிட் வெளியீடு `finish_u128` நிலையின் மீது மீண்டும் ஒரு மடிப்பு பெருக்கல் செய்து மேல் 64 பிட்களை உருவாக்கும்).
 
-`std` இயக்கப்பட்டால், `IBuildHasher::default()` த்ரெட் உள்ளூர் `RandomState` மூலம் துவக்கப்பட்ட விதை இடத்திலிருந்து பூட்டற்ற தங்க விகித படிப்பினரை (golden ratio stepping) இயக்கி மடித்து ஒவ்வொரு அட்டவணைக்கும் தனித்த விதையைப் பெறும்; 8 பைட் நிலை அளவை பராமரிக்கும் அதே வேளையில் விசைகளுக்கு இடையே/அட்டவணைகளுக்கு இடையே ஹாஷ் வெள்ளத்தை (hash flooding) எதிர்க்கும் (ஒப்பீட்டு சோதனைகளுக்கு [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) பார்க்கவும்).
+`std` இயக்கப்படும்போது, `IBuildHasher::default()` தனிநூலக `RandomState` மூலம் தொடக்கமிடப்பட்ட விதை இடங்களில் பூட்டற்ற தங்க விகிதப் படிநிலையைச் செயல்படுத்தி ஒவ்வொரு அட்டைக்கும் தனித்துவமான விதையைச் சுருக்கி உருவாக்குகிறது; இது 8-பைட் நிலைப் பருமனைப் பேணியபடி சாவி-குறுக்கு/அட்டை-குறுக்கு ஹாஷ் வெள்ளத்தை எதிர்க்கிறது (ஒப்பீட்டுச் சோதனைக்கு [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) பார்க்கவும்).
 
 ${ ./bench/detail.md }

@@ -11,13 +11,13 @@ AES चौक फ़ंक्शन पर आधारित क्रॉस-�
 
 `ihash` 32 / 64 / 128 / 256 बिट उपसर्ग-संगत डाइजेस्ट, मनमानी लंबाई की स्ट्रीमिंग की-स्ट्रीम और 8-बाइट हैश टेबल स्टेट प्रदान करता है।
 
-आउटपुट `x86_64`, `x86`, `aarch64`, इनबिल्ट स्केलर T-टेबल बैकफ़ॉल ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) और शुद्ध CPU सॉफ़्टवेयर वेक्टर ([fearless_simd](https://docs.rs/fearless_simd)) के बीच बिट-समान है, `#![no_std]` और C ABI एक्सपोर्ट का समर्थन करता है।
+`x86_64`, `x86`, `aarch64`, अंतर्निहित स्केलर T-table बैकअप ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) और शुद्ध CPU सॉफ़्टवेयर वेक्टर ([fearless_simd](https://docs.rs/fearless_simd)) के बीच आउटपुट बिट-दर-बिट समान है; `#![no_std]` और C ABI एक्सपोर्ट का समर्थन होता है।
 
 ${ ./bench/overview.md }
 
 ## उपयोग
 
-सम्पूर्ण उदाहरण कोड [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) में देखें, निष्पादन कमांड:
+पूरा उदाहरण कोड [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) में देखें; चालू करने का कमांड:
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`, `std` सक्षम होने पर `std::io::Read` इम्प्लीमेंट करता है
 - `IHasher`: `new()`, `finish_u128()`, `core::hash::Hasher` की पूर्ति
 - `IBuildHasher`: `new()`, `default()` (`std` पर प्रत्येक थ्रेड हेतु रैंडम स्वतंत्र सीड, `no_std` पर सीड `0` पर बैकफ़ॉल)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (`std` सक्षम होने पर उपलब्ध, `new()` और `with_capacity(cap)` का समर्थन)
+- `HashMap<K, V>`, `HashSet<T>`, `Entry`, `OccupiedEntry`, `VacantEntry`, `HashMapExt`, `HashSetExt` (`std` सक्षम होने पर `hashbrown` पर आधारित; `new()` और `with_capacity(cap)` का समर्थन)
 
 ### स्पष्ट बीज मॉड्यूल
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### शुद्ध सॉफ़्टवेयर फ़ॉलबैक और C इंटरफ़ेस
 
 - `ihash::cpu` (विशेषता `cpu` आवश्यक): रूट मॉड्यूल के सभी फ़ंक्शन, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (`std` आवश्यक, रूट मॉड्यूल `HashMapExt` / `HashSetExt` साझा) और `cpu::seed` उपमॉड्यूल को दर्शाता है, तथा फ्री फ़ंक्शन, `Stream`, `IHasher`, `IBuildHasher` और सीड-सहित सेट निर्माण हेतु `fearless_simd::Level` निर्दिष्ट `*_with_level`, `with_level` व `from_root_with_level` एंट्री प्रदान करता है।
-- `ihash::c` (विशेषता `c` आवश्यक): हेडर फ़ाइल [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) से संगत C ABI सिम्बॉल एक्सपोर्ट (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` तथा संगत `*_seed` एंट्री), `cargo rustc -p ihash --release --features c --crate-type staticlib` चलाकर स्टैटिक लाइब्रेरी निर्मित की जा सकती है।
+- `ihash::c` (विशेषता `c` आवश्यक): हेडर फ़ाइल [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) के अनुरूप C ABI सिंबल एक्सपोर्ट करता है (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` तथा संबंधित `*_seed` एंट्री); स्टैटिक लाइब्रेरी बनाने हेतु `cargo rustc -p ihash --release --features c --crate-type staticlib` चलाएँ।
 
 ## फ़ीचर फ़्लैग
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - द्वि-अर्थ AES फ़्यूज़न: कम्पाइल-टाइम पर `AesMode` से `PreXor` (`aarch64` नैटिव `aese + aesmc` माक्रो-फ़्यूज़न व स्केलर T-टेबल) व `PostXor` (`x86` / `x86_64` नैटिव `aesenc` / `aesenclast`) XOR-फ़्यूज़न क्रम भिन्न किया जाता है; हॉट-लूप में अतिरिक्त XOR निर्देशन नहीं आते।
 - स्टैटिक इनलाइनिंग व रनटाइम डिस्पैचिंग: `std` पर आवश्यकतानुसार `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` या स्केलर T-टेबल तक डिस्पैच; `x86` / `x86_64` कम्पाइल-टाइम `+aes,+sse2` सक्षम होने पर `0..=128 B` सीधे इनलाइन, `> 128 B` रनटाइम डिटेक्शन से स्वतः व्यापक बैकएंड तक अपग्रेड।
-- शुद्ध सॉफ़्टवेयर वेक्टर ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` के लिए 64-बाइट-संरेखित 4×1 KiB स्केलर T-table का उपयोग करता है ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` के लिए 4 / 8-लेन स्ट्राइप्ड ब्लॉकिंग का उपयोग करता है, `> 2048 B` के लिए प्रति बैच 32 डुअल-स्ट्राइप समूहों के आधार पर 4 सेट 64B स्टेट स्लाइसों को इन-प्लेस रोटेट करके 16-लेन स्टेट को आगे बढ़ाता है ताकि रजिस्टर स्पिल समाप्त हों; `>= 64 B` स्ट्रीमिंग आउटपुट के लिए 4-ब्लॉक समानांतर 3-राउंड SIMD CTR का उपयोग करता है; [fearless_simd](https://docs.rs/fearless_simd) के आधार पर, बिना किसी प्लेटफ़ॉर्म-शर्तीय कंपाइल-टाइम डिस्पैच के, वाइड-बाइट लुकअप बैकएंड (NEON `TBL4`, AVX-512, WASM) पूर्ण-टेबल S-box का उपयोग करता है, AVX2 / SSE4.2 `GF((2^4)^2)` कंपोज़िट-फ़ील्ड टावर लुकअप का उपयोग करते हैं, जब हार्डवेयर बाइट शफ़ल उपलब्ध न हो, तो स्वचालित रूप से स्केलर T-table पर वापस चला जाता है, और परिणाम बिट-दर-बिट समान रहते हैं।
+- शुद्ध सॉफ़्टवेयर वेक्टर ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` पर 64-बाइट संरेखित 4×1 KiB स्केलर T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` पर 4/8-वे स्ट्रिप ब्लॉकिंग; `> 2048 B` पर प्रति बैच 32 समूहों के डुअल-स्ट्रिप के आधार पर 4 समूहों के 64B स्टेट स्लाइस को ऑन-द-स्पॉट रोटेट कर 16-वे स्टेट को आगे बढ़ाया जाता है, जिससे रजिस्टर ओवरफ़्लो समाप्त हो जाता है; `>= 64 B` स्ट्रीमिंग आउटपुट पर 4-ब्लॉक पॉरलल 3-राउंड SIMD CTR; [fearless_simd](https://docs.rs/fearless_simd) पर आधारित ज़ीरो-प्लेटफ़ॉर्म कंडीशनल कंपाइलेशन डिस्पैच; वाइड-बाइट लुकअप-टेबल बैकएंड (NEON `TBL4`, AVX-512, WASM) फुल-टेबल S-box उपयोग करते हैं, AVX2 / SSE4.2 `GF((2^4)^2)` कंपोज़िट-फ़ील्ड टावर लुकअप-टेबल उपयोग करते हैं; हार्डवेयर बाइट-शफ़ल अनुपस्थित होने पर स्वतः स्केलर T-table पर रीफ़ॉल होता है, परिणाम बिट-दर-बिट सुसंगत।
 
 ### हैश-टेबल स्टेट व सीड आइसोलेशन
 
 `IHasher` स्ट्रीमिंग-स्टेट को एकल 8-बाइट `u64` में संपीड़ित करता है: निश्चित-लंबाई पूर्णांक व `0..=64 B` स्लाइस राइट 64×64→128-बिट फ़ॉलडेड-मल्टीप्लिकेशन फ़ास्ट-पथ चलाते हैं, `> 64 B` स्लाइस राइट मुख्य AES 64-बिट पथ पर बैकफ़ॉल (128-बिट आउटपुट `finish_u128` स्टेट पर एक और फ़ॉलडेड-मल्टीप्लिकेशन कर ऊपरी 64 बिट जनरेट करता है)।
 
-`std` सक्षम होने पर, `IBuildHasher::default()` थ्रेड-लोकल `RandomState` से इनिशियलाइज़ड सीड-स्लॉट से लॉक-मुक्त गोल्डन-रेशियो स्टेपिंग चलाकर फ़ॉलडेड-डेरिवेशन द्वारा प्रत्येक-टेबल स्वतंत्र सीड उत्पन्न करता है, 8-बाइट स्टेट-आयतन बनाए रखते हुए क्रॉस-की/क्रॉस-टेबल हैश-फ़्लड से रक्षा करता है (निर्मातक-परीक्षण [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) देखें)।
+`std` सक्षम होने पर, `IBuildHasher::default()` थ्रेड-लोकल `RandomState` से इनिशियलाइज़ड सीड स्लॉट से लॉक-लेस गोल्डन-रेशियो स्टेपिंग निष्पादित करता है और फोल्ड कर प्रत्येक टेबल के लिए स्वतंत्र सीड व्युत्पन्न करता है; 8-बाइट स्टेट आकार बनाए रखते हुए क्रॉस-की/क्रॉस-टेबल हैश फ़्लडिंग का प्रतिरोध करता है (तुलनात्मक परीक्षण हेतु [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) देखें)।
 
 ${ ./bench/detail.md }

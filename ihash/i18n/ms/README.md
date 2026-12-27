@@ -11,13 +11,13 @@ Hash bukan penyulit umum sering menghadapi dua jenis pengorbanan kejuruteraan:
 
 `ihash` menyediakan digest awalan yang konsisten bersaiz 32 / 64 / 128 / 256 bit, aliran kunci striming dengan panjang arbitrer, serta keadaan jadual hash bersaiz 8 bait.
 
-Output adalah sama bit demi bit antara `x86_64`, `x86`, `aarch64`, sandaran T-table skalar terbina dalam ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) dan vektor perisian CPU tulen ([fearless_simd](https://docs.rs/fearless_simd)), menyokong `#![no_std]` dan eksport ABI C.
+Keluaran adalah sama bit demi bit antara `x86_64`, `x86`, `aarch64`, sandaran T-table skalar terbina dalam（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）dan vektor perisian CPU tulen（[fearless_simd](https://docs.rs/fearless_simd)）; menyokong `#![no_std]` serta eksport ABI C.
 
 ${ ./bench/overview.md }
 
 ## Penggunaan
 
-Contoh kod lengkap terdapat di [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs), arahan jalankan:
+Kod contoh lengkap boleh didapati di [`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs)，arahan pelaksanaan：
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ Mengapa perlu diaktifkan?
 - `Stream`: `Stream::new(data)`, `Stream::from_root(root)`, `root()`, `position()`, `seek(pos)`, `fill(out)`, `xor_keystream(buf)`; apabila `std` diaktifkan, melaksanakan `std::io::Read`
 - `IHasher`: `new()`, `finish_u128()`, melaksanakan `core::hash::Hasher`
 - `IBuildHasher`: `new()`, `default()` (di bawah `std` ialah benih rawak bebas setiap thread, di bawah `no_std` kembali kepada benih `0`)
-- `HashMap<K, V>`, `HashSet<T>`, `HashMapExt`, `HashSetExt` (disediakan apabila `std` diaktifkan, menyokong `new()` dan `with_capacity(cap)`)
+- `HashMap<K, V>`、`HashSet<T>`、`Entry`、`OccupiedEntry`、`VacantEntry`、`HashMapExt`、`HashSetExt`（disediakan berdasarkan `hashbrown` apabila `std` diaktifkan，menyokong `new()` dan `with_capacity(cap)`）
 
 ### Modul benih eksplisit
 
@@ -127,7 +127,7 @@ Apabila menghantar benih `u64` tetap, panggil fungsi sepadan di bawah `ihash::se
 ### Sandaran perisian tulen dan antara muka C
 
 - `ihash::cpu` (memerlukan ciri `cpu`): mencerminkan semua fungsi modul akar, `Stream`, `IHasher`, `IBuildHasher`, `HashMap` / `HashSet` (memerlukan `std`, berkongsi `HashMapExt` / `HashSetExt` modul akar) dan submodul `cpu::seed`, serta menyediakan pintu masuk `*_with_level`, `with_level` dan `from_root_with_level` yang menentukan `fearless_simd::Level` untuk fungsi bebas, `Stream`, `IHasher`, `IBuildHasher` dan pembinaan koleksi berbenih.
-- `ihash::c` (memerlukan ciri `c`): mengeksport simbol ABI C yang konsisten dengan fail pengepala [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) (`ihash_hash32`, `ihash_hash64`, `ihash_hash128`, `ihash_hash128_out`, `ihash_hash256`, `ihash_hash_xof`, `ihash_xor_stream` dan pintu masuk `*_seed` sepadan), boleh laksanakan `cargo rustc -p ihash --release --features c --crate-type staticlib` untuk membina pustaka statik.
+- `ihash::c`（memerlukan ciri `c`）：meksport simbol ABI C yang selaras dengan fail pengepala [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h)（`ihash_hash32`、`ihash_hash64`、`ihash_hash128`、`ihash_hash128_out`、`ihash_hash256`、`ihash_hash_xof`、`ihash_xor_stream` serta titik masuk `*_seed` sepadan），pustaka statik boleh dibina dengan `cargo rustc -p ihash --release --features c --crate-type staticlib`.
 
 ## Suis ciri
 
@@ -247,12 +247,12 @@ Separuh kawasan tinggi 256 bit `hi` diaktifkan mengikut keperluan oleh generik p
 
 - Gabungan AES dwisemantik: pada masa kompilasi melalui `AesMode` membezakan `PreXor` (gabungan makro asli `aese + aesmc` `aarch64` dan T-table skalar) dengan `PostXor` (`aesenc` / `aesenclast` asli `x86` / `x86_64`) susunan gabungan XOR, gelung panas tidak memperkenalkan arahan XOR tambahan.
 - Inline statik dan penghantaran masa jalan: di bawah `std` dihantar mengikut keperluan kepada `AVX-512F + VAES`, `AVX2 + VAES`, `AVX + AES`, `SSE2 + AES`, `ARMv8 AES + NEON` atau T-table skalar; apabila `x86` / `x86_64` mengaktifkan `+aes,+sse2` pada masa kompilasi, `0..=128 B` di-inline terus, `> 128 B` masih dinaik taraf secara automatik kepada backend lebih lebar mengikut pengesanan masa jalan.
-- Vektor perisian tulen ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)): `<= 128 B` menggunakan T-table skalar 4×1 KiB selaras 64 byte ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)); `129..=2048 B` menggunakan pembahagian blok jalur 4 / 8 laluan; `> 2048 B` setiap kumpulan 32 jalur berganda berputar potongan status 64B (4 kumpulan) secara in-place untuk memajukan 16 laluan status bagi menghapuskan limpahan regist; `>= 64 B` output penstrauman menggunakan 3 pusingan SIMD CTR selari 4 blok; berdasarkan [fearless_simd](https://docs.rs/fearless_simd) dengan sifar kompaian bersyarat platform, backend carian byte lebar (NEON `TBL4`, AVX-512, WASM) menggunakan S-box meja penuh, AVX2 / SSE4.2 menggunakan carian menara domain komposit `GF((2^4)^2)`, tanpa penyusunan byte perkakasan secara automatik jatuh kembali kepada T-table skalar, hasil sepadan bit demi bit.
+- Vektor perisian tulen（[ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu)）：`<= 128 B` menggunakan T-table skalar 4×1 KiB yang dipadankan 64 bait（[soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)）；`129..=2048 B` menggunakan pembahagian jalur 4 / 8 laluan；`> 2048 B` pusingkan 16 laluan keadaan secara setempat dengan setiap kumpulan 32 set dwi-jalur yang memproses 4 hirisan keadaan 64B untuk menghapuskan limpahan daftar；`>= 64 B` keluaran penstriman menggunakan 4 blok selari 3 pusingan SIMD CTR；pengagihan kompilasi bersyarat sifar platform berdasarkan [fearless_simd](https://docs.rs/fearless_simd)，backend carian jadual bait lebar（NEON `TBL4`、AVX-512、WASM）menggunakan S-box jadual penuh，AVX2 / SSE4.2 menggunakan carian jadual menara medan komposit `GF((2^4)^2)`，apabila tiada penyusunan semula bait perkakasan，berganti secara automatik kepada T-table skalar，hasil sama bit demi bit.
 
 ### Keadaan jadual cincang dan pengasingan benih
 
 `IHasher` memampatkan keadaan aliran kepada satu `u64` 8 bait: penulisan integer panjang tetap dan hirisan `0..=64 B` melalui laluan pantas pendaraban lipatan 64×64->128 bit, penulisan hirisan `> 64 B` kembali kepada laluan AES 64 bit utama (output 128 bit `finish_u128` melakukan satu lagi pendaraban lipatan pada keadaan untuk menjana 64 bit tinggi).
 
-Apabila `std` diaktifkan, `IBuildHasher::default()` melaksanakan langkah nisbah keemasan tanpa kunci daripada slot benih yang dimulakan oleh `RandomState` thread tempatan dan melipat untuk menerbitkan benih bebas setiap jadual, sambil mengekalkan saiz keadaan 8 bait untuk menahan banjir cincang merentas kunci/jadual (ujian perbandingan lihat [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs)).
+Apabila `std` diaktifkan，`IBuildHasher::default()` melaksanakan langkah nisbah emas tanpa kunci dari slot benih yang dimulakan oleh `RandomState` setempat bebenang，kemudian melipat dan menerbitkan benih bebas bagi setiap jadual，mengekalkan saiz keadaan 8 bait sambil menahan banjir hash merentasi kunci/jadual（rujuk [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) untuk ujian perbandingan）.
 
 ${ ./bench/detail.md }

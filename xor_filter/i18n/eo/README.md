@@ -30,6 +30,18 @@ Ne dependas de `std`, uzas nur `alloc`. La filtrilo ne estas mem-priskribebla: p
 
 <!-- BENCH:END -->
 
+### Komparo de plurplatforma vektora akcelo
+
+Reale testite per `cargo +nightly bench -p xor_filter --bench simd` sur Apple M2 Max (262144 ŝlosiloj, 100 000 serĉoj; la rezultoj de ĉiuj vektoraj kaj skalaj vojoj estas tute identaj):
+
+- `FastLocalBloom` trafita: skale 197.35 M query/s, vektorale 368.69 M query/s, lote 405.07 M query/s
+- `FastLocalBloom` ne trafita: skale 72.76 M query/s, vektorale 379.43 M query/s, lote 429.46 M query/s
+- `Ribbon` 7-bit-a trafita: skale 22.09 M query/s, vektorale 93.79 M query/s, lote 110.89 M query/s
+- `Ribbon` 7-bit-a ne trafita: skale 22.57 M query/s, vektorale 93.92 M query/s, lote 112.53 M query/s
+- `Ribbon` 8-bit-a trafita: skale 26.56 M query/s, vektorale 175.78 M query/s, lote 247.82 M query/s
+- `Ribbon` 8-bit-a ne trafita: skale 26.70 M query/s, vektorale 175.50 M query/s, lote 253.93 M query/s
+- `Bf8` lota sondado: trafita 1046.87 M query/s, ne trafita 982.24 M query/s
+
 "Antaŭ-hasheita" signifas, ke la enigo jam estas `u64` el `ihash::hash64`; la filtrilo faras nur unu bitan rotacion laŭ seed kaj ne kalkulas plenan hashon. Kiam kompare kun `xorf` kaj `xorfilter-rs`, rigardu ĉi tiun linion — tri el ili mezuras nur la filtrilon mem. "ihash ŝlosilo" enhavas la hash-koston por ĉiu ŝlosilo kaj reprezentas la tempon de la tuta ĉeno de la krudaj ŝlosilaj bajtoj ĝis la filtrilo.
 
 La demandovajo por ĉiu ŝlosilo fiksas 3 indikilajn legojn, 3 XOR-ajn kaj unu komparon, sen iuj branĉoj. 4-voja grupdemando intermetas la 12 legojn; por malgrandaj partoj en L1, ĝi estas ĉirkaŭ 10% pli rapida ol po-unu demandoj.
@@ -91,6 +103,7 @@ La sama ŝlosilo devas uzi la saman hashfunkcion ĉe skribado kaj demando. La ŝ
 - `Bf8::from_sorted_hashes(&hashes)`: postulas strikte kreskan ordon, forigas la ordigon kaj kopion; konvena por hashoj jam ordinigitaj en la SST-konstrua fazo.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: rekonstruas posedatan filtrilon el priskribanto kaj indikiloj apartaj al la vokanto. La vokanto devas unue kontroli la eksteran crc32 kaj la longon.
 - `Scratch::with_capacity(key_n)` rezervas reuzebleman provizoran spacon. `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` reuzas la saman provizoran spacon, evitante reprovi memoron por peeling-masivo en ĉiu parto. La provizora spaco ne estas serialeja; pura konstrumasaĵo okupas ĉirkaŭ 26 B/ŝlosilo, kun hash-bufero ĉirkaŭ 34 B/ŝlosilo.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (aŭ `with_key_count_and_bits`): konstruilo de 64-bajta alineita bloka Bloom-filtro por unufoja flu-konstruado; alvoko de `push_hash` rekte metas bitojn sen kaŝmemorigi la kompletan haŝaron, `finish()` redonas `None` ĉe malplena enigaĵo, kaj `byte_len_for_keys` permesas anticipe taksi la alokecajn bajtojn.
 
 ### Demando
 
@@ -147,4 +160,4 @@ La konstruo de Binary Fuse povas malsukcesi ĉe ekstremaj enigoj, revenigante `E
 
 Difekto de la indikila enhavo ne estas malkovrebla per ĝisforma kontrolo. La leganta flanko devas unue kontroli la eksteran crc32, poste voki `Ref::from_parts`; saltado de la kontrolo povas kaŭzi falan misjuĝon de ekzistanta ŝlosilo kiel ne-ekzistanta. Ĝisforma malkongruo revenigas `Error::InvalidLayout` aŭ `Error::LengthMismatch`.
 
-La realigo dependas de [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) kaj [ihash](https://crates.io/crates/ihash), ĉiuj uzeblaj en `no_std`.
+La efektivigo dependas de [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) kaj [ihash](https://crates.io/crates/ihash), kiuj ĉiuj povas esti uzataj en `no_std`. Kiam la trajto `std` estas ŝaltita, `FastLocalBloom`, `FastBloom` kaj `Ribbon` aŭtomate aktivigas plurplatforman vektoran akcelon per `fearless_simd`; se ĝi ne estas ŝaltita, ili revenas al skalaj efektivigoj.

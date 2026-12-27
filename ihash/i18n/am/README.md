@@ -11,13 +11,13 @@
 
 `ihash` የ 32 / 64 / 128 / 256 ቢት ቅድመ-ቃል ወጥ ማጠቃለያዎችን፣ በዛፈጅ የሚታወቅ ማንኛውም ርዝመት ያለው የቁልፍ ፍሰት እና የ 8 ባይት ሃሽ ሰንጠረዥ ሁኔታን ይሰጣል።
 
-ወጪው በ `x86_64`፣ `x86`፣ `aarch64`፣ ውስጣዊ የስካለር T-table መተኪያ ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) እና ትክክለኛ ሲፒዩ ሶፍትዌር ቬክተር ([fearless_simd](https://docs.rs/fearless_simd)) መካከል ቢት በቢት እኩል ሲሆን `#![no_std]` እና C ABI ወጪን ይደግፋል።
+ውጤቱ በ`x86_64`፣ `x86`፣ `aarch64`፣ በውስጥ የተገነባው ስካላር T-table ተቃዋሚ ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) እና ንጹህ CPU ሶፍትዌር ቫክተር ([fearless_simd](https://docs.rs/fearless_simd)) መካከል በቢት ደረጃ እኩል ነው፣ `#![no_std]` እና የC ABI አውጪነትን ይደግፋል።
 
 ${ ./bench/overview.md }
 
 ## አጠቃቀም
 
-ሙሉ ናሙና ኮድ በ[`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) ላይ ይገኛል፣ ማሄያ ትእዛዝ፦
+ሙሉውን ምሳሌ ኮድ በ[`examples/basic.rs`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/examples/basic.rs) ውስጥ ያያሉ፣ የማስኬጃ ትእዛዝ፦
 
 ```bash
 cargo run -p ihash --example basic --all-features
@@ -113,7 +113,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 - `Stream`፦ `Stream::new(data)`፣ `Stream::from_root(root)`፣ `root()`፣ `position()`፣ `seek(pos)`፣ `fill(out)`፣ `xor_keystream(buf)`፣ `std` ሲሠራ `std::io::Read`ን ያከናዋናል
 - `IHasher`፦ `new()`፣ `finish_u128()`፣ `core::hash::Hasher`ን ይተገብራል
 - `IBuildHasher`ᦦ `new()`፣ `default()` (በ `std` ላይ ለእያንዳንዱ የክሪንስ በራስ-ሰር ነጻ ዘር ሲሆን በ `no_std` ላይ ወደ ዘር `0` ይተካል)
-- `HashMap<K, V>`፣ `HashSet<T>`፣ `HashMapExt`፣ `HashSetExt` (`std` በሚንቀሳቀስበት ጊዜ ይሰጣሉ፣ `new()` እና `with_capacity(cap)` ይደግፋሉ)
+- `HashMap<K, V>`፣ `HashSet<T>`፣ `Entry`፣ `OccupiedEntry`፣ `VacantEntry`፣ `HashMapExt`፣ `HashSetExt` (`std` ሲቀረጽ በ`hashbrown` ላይ በመመሥረት ይቀርባሉ፣ `new()` እና `with_capacity(cap)`ን ይደግፋሉ)
 
 ### ግልጽ ዘር ሞጁል
 
@@ -127,7 +127,7 @@ rustflags = ["-C", "target-feature=+aes,+neon"]
 ### ንጹህ ሶፍትዌር ምትክ እና C በይነገጽ
 
 - `ihash::cpu` (ባህሪውን `cpu` ይፈልጋል)ᦦ የስር ሞዱሉን ሁሉንም ተግባሮች፣ `Stream`፣ `IHasher`፣ `IBuildHasher`፣ `HashMap` / `HashSet` (`std` ይፈልጋል፣ የስር ሞዱል `HashMapExt` / `HashSetExt` ያጋራሉ) እና `cpu::seed` ንዑስ ሞዱል ይተይባል፣ እንዲሁም ለነጻ ተግባሮች፣ `Stream`፣ `IHasher`፣ `IBuildHasher` እና ዘር ያለው ስብስብ ማስተካከያ የተጠቀሰውን `fearless_simd::Level` የሚያካትቱ `*_with_level`፣ `with_level` እና `from_root_with_level` መግቢያዎችን ይሰጣል።
-- `ihash::c` (ባህሪውን `c` ይፈልጋል)ᦦ ከራስጌ ፋይል [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) ጋር የሚጣጣሙን C ABI ምልክቶች (`ihash_hash32`፣ `ihash_hash64`፣ `ihash_hash128`፣ `ihash_hash128_out`፣ `ihash_hash256`፣ `ihash_hash_xof`፣ `ihash_xor_stream` እና ተዛማጅ `*_seed` መግቢያዎች) ይላካል፣ `cargo rustc -p ihash --release --features c --crate-type staticlib` በመስራት ስታቲክ ቤተ-መጻሕፍት መገንባት ይቻላል።
+- `ihash::c` (`c` ባህሪ ያስፈልጋል)፦ ከራስ ፋይሉ [`include/ihash.h`](https://atomgit.com/anydb/alg-hash/blob/main/ihash/include/ihash.h) ጋር የሚስማሙ የC ABI ምልክቶችን ያውጣል (`ihash_hash32`፣ `ihash_hash64`፣ `ihash_hash128`፣ `ihash_hash128_out`፣ `ihash_hash256`፣ `ihash_hash_xof`፣ `ihash_xor_stream` እና ተዛማጅ `*_seed` መግቢያዎች)፣ `cargo rustc -p ihash --release --features c --crate-type staticlib` ማስኬድ በማከናወን የቋሚ ላይብራሪ መገንባት ይቻላል።
 
 ## የባህሪ መቀየሪያዎች
 
@@ -247,12 +247,12 @@ ${ ./bench/quality.md }
 
 - ባለ ሁለት ስምንት AES መደባለቅᦦ በኮምፓይል ጊዜ በ `AesMode` በኩል `PreXor` (`aarch64` ተወላጅ `aese + aesmc` ማክሮ መደባለቅ እና የስካለር T-table) እና `PostXor` (`x86` / `x86_64` ተወላጅ `aesenc` / `aesenclast`) የተመሳሳይ ዘር መደባለቅ ቅደም ተከተል መለየት፣ የሙቀት ዙር ተጨማሪ የተመሳሳይ ዘር ትዕዛዞች አያመጣም።
 - ስታቲክ ውስጥ መግባት እና ወቅታዊ ማስተላለፍ፦ `std` ላይ እንደ አስፈላጊነት ወደ `AVX-512F + VAES`፣ `AVX2 + VAES`፣ `AVX + AES`፣ `SSE2 + AES`፣ `ARMv8 AES + NEON` ወይም የስካለር T-table ይላካል፦ `x86` / `x86_64` በኮምፓይል ጊዜ `+aes,+sse2` ሲከፈት `0..=128 B` በቀጥታ ውስጥ ይገባል፣ `> 128 B` አሁንም እንደ ወቅታዊ ፍለጋ ራስ-ሰር ወደ ሰፊ ኋላዊ ያደርጋል።
-- ሙሉ ሶፍትዌር ቬክተር ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu))፦ `<= 128 B` በ64 ባይት መስመረት 4×1 KiB ስካላር T-table ይሄዳል ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs))፤ `129..=2048 B` በ4 / 8 መስመር ቅርጫት ምክፈያ ይሄዳል፣ `> 2048 B` በአንድ ባፅ 32 ጉጅ ሁለት ቅርጫት 4 ጉጅ 64B ሁኔታ ጥቅሎችን በቦታው ላይ ጭማሪያ ፈጠነት 16 መስመር ሁኔታዎችን ለማስወገድ ኪሬግስተር ማፍሰስ ይቀሳጭታል፤ `>= 64 B` ስትሪም ወጪ በ4 ቦክስ ሁሉም አቀፍ 3 ዙር SIMD CTR ይሄዳል፤ በ [fearless_simd](https://docs.rs/fearless_simd) ዜሮ መጋገሪያ ሁኔታ ማጣሻ ሥርዓት፣ ሰፊ ባይት ማጣሻ ድጋፍ (NEON `TBL4`፣ AVX-512፣ WASM) ሙሉ ሻ S-box ይሄዳል፣ AVX2 / SSE4.2 `GF((2^4)^2)` ጋራ ማዕከል ታዋ ንድ ማጣሻ ይሄዳል፣ ሐርዌይር ባይት ሻፊል የለህ ጊዜ በራስ ላይ ወደ ስካላር T-table ይመለሳል፣ ውጤቶች በቢት ለቢት ተመሳሳይ ናቸው።
+- ንጹህ ሶፍትዌር ቫክተር ([ihash::cpu](https://atomgit.com/anydb/alg-hash/tree/main/ihash/src/cpu))፦ `<= 128 B` ለ64 ባይት ተስማሚ 4×1 KiB ስካላር T-table ([soft.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/src/arch/soft.rs)) ይጠቀማል፤ `129..=2048 B` ለ4/8-ዱላ ባንድ ክፍፍል ይጠቀማል፤ `> 2048 B` ደግሞ በእያንዳንዱ ቡድን 32 ጥምረት ያሉትን ድርብ ባንዶች በመጠቀም 4 ቡድን 64B ሁኔታዎችን በቦታው ላይ በ16-ዱላ ሁኔታዎች ውስጥ በመቀያየር ወደፊት ይገፋል፣ ይህም የመዝገብ መግፋትን ያስወግዳል፤ `>= 64 B` ስትሪም ውጤት ለ4 ቁርጥራጮች በተዛማጅ 3 ዙር SIMD CTR ይጠቀማል፤ በ[fearless_simd](https://docs.rs/fearless_simd) ላይ በመመሥረት ለዝግጁነት ሁኔታዎች ምንም ማዛወር ሳይኖር ይከፋፈላል፤ የሰፊ ባይት ሰንጠረዥ ፊት ለፊት (NEON `TBL4`፣ AVX-512፣ WASM) ሙሉ ሰንጠረዥ S-box ይጠቀማል፤ AVX2 / SSE4.2 ደግሞ `GF((2^4)^2)` የተዋሃደ ዓይነት ግንብ-መልክ ሰንጠረዥ ይጠቀማል፤ የሃርድዌር ባይት ሽግግር ሲጎድል በራሱ ወደ ስካላር T-table ይመለሳል፣ ውጤቱም በቢት ደረጃ ይስማማል።
 
 ### የሃሽ ሠንጠረዥ ሁኔታ እና ዘር መለያ
 
 `IHasher` የፍሰት ሁኔታን ወደ አንድ 8 ባይት `u64` ይለማል፦ የተወሰነ ርዝመት ሙሉ ቁጥር እና `0..=64 B` ስሊስ መጻፍ 64×64->128 ቢት መወጠር እጥፍ ፈጣን መስመር ይከተላል፣ `> 64 B` ስሊስ መጻፍ ወደ ዋና AES 64 ቢት መስመር ይተካል (128 ቢት ወጪ `finish_u128` ሁኔታን እንደገና አንድ ጊዜ መወጠር እጥፍ ማድረግ ከፍተኛ 64 ቢት ማመንጨት)።
 
-`std` ሲንቀሳቀስ፣ `IBuildHasher::default()` ከክሪንስ አካባቢያዊ `RandomState` የተጀመረ ዘር መደራጀት ብዘመሩ የወርቅ ትውፊት እርምጃ ማስፈጸም እና መወጠር ማውጣት ለእያንዳንዱ ሠንጠረዥ ነጻ ዘር ማመንጨት ሲሆን 8 ባይት ሁኔታ መጠንን በማቆየት በተመሳሳይ ጊዜ በቁልፎች/በሠንጠረዦች መካከል የሃሽ ጎርፍን ይቃወማል (የንጽጽር ሙከራ [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) ላይ ይመልከቱ)።
+`std` ሲቀረጽ፣ `IBuildHasher::default()` ከቱራ-አካል `RandomState` በተጀመረ የሲድ ስፍራ ላይ ያለ መቆለፊያ የወርቃማውን መጠን ደረጃ ያከናውናል፣ ከዚያም ለእያንዳንዱ ሰንጠረዥ ለገንዘብነት የሚበገር ሲድ ይጠቀማል፤ ይህም የ8 ባይት ሁኔታ መጠንን ሲጠብቅ በተለያዩ ቁልፎች እና ሰንጠረዦች መካከል የሚከሰት የሃሽ ጎርፍን ይከላከላል (የማነጻጸሪያ ሙከራውን [adversarial.rs](https://atomgit.com/anydb/alg-hash/blob/main/ihash/tests/adversarial.rs) ውስጥ ያያሉ)።
 
 ${ ./bench/detail.md }

@@ -30,6 +30,18 @@
 
 <!-- BENCH:END -->
 
+### ਕ੍ਰਾਸ-ਪਲੇਟਫਾਰਮ ਵੈਕਟਰ ਤੇਜ਼ੀ ਦੀ ਤੁਲਨਾ
+
+Apple M2 Max ਉੱਤੇ `cargo +nightly bench -p xor_filter --bench simd` ਨਾਲ ਅਸਲ ਮਾਪ ਕੀਤਾ ਗਿਆ (262144 ਕੁੰਜੀਆਂ, 100,000 ਕਵੇਰੀਆਂ; ਸਾਰੇ ਵੈਕਟਰ ਅਤੇ ਸਕੇਲਰ ਪਾਥਾਂ ਦੇ ਨਤੀਜੇ ਪੂਰੀ ਤਰ੍ਹਾਂ ਇੱਕੋ ਜਿਹੇ ਹਨ):
+
+- `FastLocalBloom` ਹਿੱਟ: ਸਕੇਲਰ 197.35 M query/s, ਵੈਕਟਰ 368.69 M query/s, ਬੈਚ 405.07 M query/s
+- `FastLocalBloom` ਮਿਸ: ਸਕੇਲਰ 72.76 M query/s, ਵੈਕਟਰ 379.43 M query/s, ਬੈਚ 429.46 M query/s
+- `Ribbon` 7-ਬਿੱਟ ਹਿੱਟ: ਸਕੇਲਰ 22.09 M query/s, ਵੈਕਟਰ 93.79 M query/s, ਬੈਚ 110.89 M query/s
+- `Ribbon` 7-ਬਿੱਟ ਮਿਸ: ਸਕੇਲਰ 22.57 M query/s, ਵੈਕਟਰ 93.92 M query/s, ਬੈਚ 112.53 M query/s
+- `Ribbon` 8-ਬਿੱਟ ਹਿੱਟ: ਸਕੇਲਰ 26.56 M query/s, ਵੈਕਟਰ 175.78 M query/s, ਬੈਚ 247.82 M query/s
+- `Ribbon` 8-ਬਿੱਟ ਮਿਸ: ਸਕੇਲਰ 26.70 M query/s, ਵੈਕਟਰ 175.50 M query/s, ਬੈਚ 253.93 M query/s
+- `Bf8` ਬੈਚ ਪ੍ਰੋਬਿੰਗ: ਹਿੱਟ 1046.87 M query/s, ਮਿਸ 982.24 M query/s
+
 "ਪ੍ਰੀ-ਹੈਸ਼" ਦਾ ਮਤਲਬ ਹੈ ਕਿ ਇਨਪੁੱਟ ਪਹਿਲਾਂ ਹੀ `ihash::hash64` ਦਾ `u64` ਹੈ; ਫਿਲਟਰ ਸਿਰਫ਼ ਇੱਕ ਵਾਰ seed ਅਨੁਸਾਰ ਬਿੱਟ ਰੋਟੇਸ਼ਨ ਕਰਦਾ ਹੈ, ਪੂਰਾ ਹੈਸ਼ ਗਿਣਨਾ ਨਹੀਂ। `xorf`, `xorfilter-rs` ਨਾਲ ਤੁਲਨਾ ਕਰਦੇ ਸਮੇਂ ਇਸ ਵਿਹੜੇ ਨੂੰ ਦੇਖੋ — ਤਿੰਨਾਂ ਵਿੱਚੋਂ ਸਭ ਫਿਲਟਰ ਹੀ ਨਾਪਦੇ ਹਨ। "ihash key" ਵਿੱਚ ਹਰ ਕੀਅਨ ਦਾ ਹੈਸ਼ ਖਰਚਾ ਸ਼ਾਮਲ ਹੈ, ਇਹ ਮੂਲ ਕੀਅਨ ਬਾਈਟਾਂ ਤੋਂ ਫਿਲਟਰ ਵਿੱਚ ਪ੍ਰਵੇਸ਼ ਤੱਕ ਦੀ ਈਂਡ-ਟੂ-ਈਂਡ ਸਮਾਂ ਦਰਸਾਉਂਦਾ ਹੈ।
 
 ਕੁਛੈਰੀ ਪਾਥ 'ਚ ਹਰ ਕੀਅਨ ਲਈ ਨਿਥਾਰ 3 ਫਿੰਗਰਪ੍ਰਿੰਟ ਪੜ੍ਹਤ, 3 XOR, ਇੱਕ ਤੁਲਨਾ — ਕੋਈ ਬ੍ਰਾਂਚ ਨਹੀਂ। 4-ਰਾਹ ਬੈਚ ਕੁਛੈਰੀ 12 ਪੜ੍ਹਤਾਂ ਨੂੰ ਐਂਟਰਲੀਨ੍ਹ ਢਾਲਦੀ ਹੈ; ਛੋਟੇ ਪਾਰਟੀਸ਼ਨ L1 ਵਿੱਚ ਹੋਣ 'ਤੇ ਇਹ ਆਇਤਾਵਾਰ ਕੁਛੈਰੀ ਤੋਂ ਲਗਭਗ 10% ਤੇਜ਼ ਹੈ।
@@ -91,6 +103,7 @@ fn main() -> Result<(), xor_filter::Error> {
 - `Bf8::from_sorted_hashes(&hashes)`: ਕਠੋਰ ਵਧਦਾ ਕ੍ਰਮ ਮੰਗਦਾ ਹੈ, ਸੋਰਟ ਅਤੇ ਕਾਪੀ ਬਚਾਉਂਦਾ ਹੈ, SST ਬਿਲਡ ਪੜਾਅ 'ਚ ਪਹਿਲਾਂ ਹੀ ਕ੍ਰਮਬੱਧ hash ਲਈ ਢੁਕਦਾ ਹੈ।
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`: ਕਾਲਰ ਦੇ ਵਿਵਰਕ ਅਤੇ ਫਿੰਗਰਪ੍ਰਿੰਟ ਤੋਂ owned ਫਿਲਟਰ ਦੁਬਾਰਾ ਬਣਾਉਂਦਾ ਹੈ। ਕਾਲਰ ਨੂੰ ਪਹਿਲਾਂ ਆਵਰਤਨ crc32 ਅਤੇ ਲੰਬਾਈ ਦੀ ਜਾਂਚ ਕਰਨੀ ਪਵੇਗੀ।
 - `Scratch::with_capacity(key_n)` ਦੁਬਾਰਾ ਵਰਤੋਂ ਯੋਗ ਅਸਤੀਨ ਰਾਖਵਾਂ ਕਰਦਾ ਹੈ। `from_keys_with`, `try_from_hashes_with`, `from_sorted_hashes_with` ਇੱਕੋ ਅਸਤੀਨ ਦੁਬਾਰਾ ਵਰਤਦੇ ਹਨ, ਹਰ ਪਾਰਟੀਸ਼ਨ ਲਈ peeling ਐਰੇ ਦੀ ਦੁਹਰਾਈ ਵੰਡ ਤੋਂ ਬਚਾਅ। ਅਸਤੀਨ ਸੀਰੀਅਲਾਈਜ਼ ਨਹੀਂ ਹੁੰਦੀ, ਸ਼ੁੱਧ ਬਿਲਡ ਐਰੇ ਲਗਭਗ 26 B/key, hash ਬਫਰ ਸਮੇਤ ਲਗਭਗ 34 B/key।
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (ਜਾਂ `with_key_count_and_bits`): ਸਟ੍ਰੀਮਿੰਗ ਸਿੰਗਲ-ਪਾਸ ਬਿਲਡ ਲਈ 64-ਬਾਈਟ-ਐਲਾਈਨ ਕੀਤੇ ਬਲਾਕਾਂ ਵਾਲਾ ਬਲੂਮ ਫਿਲਟਰ ਬਿਲਡਰ; `push_hash` ਨੂੰ ਕਾਲ ਕਰਕੇ ਸਿੱਧੇ ਬਿੱਟ ਸੈੱਟ ਕੀਤੇ ਜਾਂਦੇ ਹਨ ਅਤੇ ਪੂਰੀ ਹੈਸ਼ ਐਰੇ ਕੈਸ਼ ਨਹੀਂ ਕੀਤੀ ਜਾਂਦੀ, `finish()` ਖਾਲੀ ਇਨਪੁੱਟ ਉੱਤੇ `None` ਵਾਪਸ ਕਰਦਾ ਹੈ, ਅਤੇ ਡਿਸਟ੍ਰੀਬਿਊਸ਼ਨ ਲਈ ਲੋੜੀਂਦੇ ਬਾਈਟਾਂ ਦਾ ਪਹਿਲਾਂ ਅਨੁਮਾਨ ਲਗਾਉਣ ਲਈ `byte_len_for_keys` ਦੀ ਵਰਤੋਂ ਕੀਤੀ ਜਾ ਸਕਦੀ ਹੈ।
 
 ### ਕੁਛੈਰੀ
 
@@ -147,4 +160,4 @@ Binary Fuse ਬਿਲਡ ਖਰਾਬ ਇਨਪੁੱਟ 'ਤੇ ਫੈਲ ਸ�
 
 ਫਿੰਗਰਪ੍ਰਿੰਟ ਸਮੱਗਰੀ ਦੀ ਖਰਾਬੀ ਲੇਆਉਟ ਜਾਂਚ ਨਾਲ ਨਾ ਪਛਾਣੀ ਜਾ ਸਕਦੀ। ਪੜ੍ਹਣ ਵਾਲੇ ਢੰਗ ਨੂੰ ਪਹਿਲਾਂ ਆਵਰਤਨ crc32 ਜਾਂਚਣਾ ਪਵੇਗਾ, ਫਿਰ `Ref::from_parts` ਕਾਲਣਾ ਪਵੇਗਾ; ਜਾਂਚ ਛੋਡੀ ਜੇ ਤਾਂ ਮੌਜੂਦ ਕੀਅਨ ਨਾ-ਮੌਜੂਦ ਮੰਨ ਲਿਆ ਜਾ ਸਕਦਾ ਹੈ। ਲੇਆਉਟ ਅਨੁਕੂਲ ਨਾ ਹੋਣ 'ਤੇ `Error::InvalidLayout` ਜਾਂ `Error::LengthMismatch` ਵਾਪਸ ਕੀਤਾ ਜਾਂਦਾ ਹੈ।
 
-ਅਸਥਾਪਨਾ [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) ਅਤੇ [ihash](https://crates.io/crates/ihash) ਉੱਤੇ ਨਿਰਭਰ ਹੈ, ਤਿੰਨੇ ਵੀ `no_std` ਲਈ ਢੁਕਦੇ ਹਨ।
+ਇੰਪਲੀਮੈਂਟੇਸ਼ਨ [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) ਅਤੇ [ihash](https://crates.io/crates/ihash) ਉੱਤੇ ਨਿਰਭਰ ਕਰਦੀ ਹੈ; ਇਹ ਸਾਰੇ `no_std` ਵਿੱਚ ਵਰਤੇ ਜਾ ਸਕਦੇ ਹਨ। `std` ਫੀਚਰ ਚਾਲੂ ਹੋਣ ’ਤੇ, `FastLocalBloom`, `FastBloom` ਅਤੇ `Ribbon` `fearless_simd` ਰਾਹੀਂ ਆਪਣੇ ਆਪ ਕ੍ਰਾਸ-ਪਲੇਟਫਾਰਮ ਵੈਕਟਰ ਤੇਜ਼ੀ ਚਾਲੂ ਕਰਦੇ ਹਨ; ਇਹ ਬੰਦ ਹੋਣ ’ਤੇ ਉਹ ਸਕੇਲਰ ਇੰਪਲੀਮੈਂਟੇਸ਼ਨ ਵੱਲ ਵਾਪਸ ਆ ਜਾਂਦੇ ਹਨ।

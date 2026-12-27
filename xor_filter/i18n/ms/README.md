@@ -30,6 +30,18 @@ Tidak bergantung pada `std`, hanya menggunakan `alloc`. Penapis tidak menerangka
 
 <!-- BENCH:END -->
 
+### Perbandingan Pecutan Vektor Antara Platform
+
+Ujian sebenar dijalankan pada Apple M2 Max menggunakan `cargo +nightly bench -p xor_filter --bench simd` (262144 kunci, 100,000 pertanyaan; hasil semua laluan vektor dan skalar adalah sama sepenuhnya):
+
+- `FastLocalBloom` padanan: skalar 197.35 M query/s, vektor 368.69 M query/s, batch 405.07 M query/s
+- `FastLocalBloom` tiada padanan: skalar 72.76 M query/s, vektor 379.43 M query/s, batch 429.46 M query/s
+- `Ribbon` 7 bit padanan: skalar 22.09 M query/s, vektor 93.79 M query/s, batch 110.89 M query/s
+- `Ribbon` 7 bit tiada padanan: skalar 22.57 M query/s, vektor 93.92 M query/s, batch 112.53 M query/s
+- `Ribbon` 8 bit padanan: skalar 26.56 M query/s, vektor 175.78 M query/s, batch 247.82 M query/s
+- `Ribbon` 8 bit tiada padanan: skalar 26.70 M query/s, vektor 175.50 M query/s, batch 253.93 M query/s
+- `Bf8` penerokaan batch: padanan 1046.87 M query/s, tiada padanan 982.24 M query/s
+
 “Pra-hash” bermaksud input sudah pun `u64` daripada `ihash::hash64`; penapis hanya melakukan satu putaran bit mengikut seed dan tidak mengira hash penuh lagi. Bandingkan dengan `xorf` dan `xorfilter-rs` pada baris ini; ketiga-tiganya hanya menguji penapis itu sendiri. “ihash key” merangkumi kos hash bagi setiap kunci, mewakili masa hujung-ke-hujung daripada bait kunci asal memasuki penapis.
 
 Laluan pertanyaan bagi setiap kunci mempunyai 3 bacaan cap jari, 3 XOR dan satu perbandingan yang tetap, tanpa cabang. Pertanyaan kelompok 4 hala menyelang-nyelikan 12 bacaan; apabila partition kecil berada dalam L1, ia kira-kira 10% lebih pantas daripada pertanyaan satu demi satu.
@@ -91,6 +103,7 @@ Kunci yang sama mesti menggunakan fungsi hash yang sama semasa penulisan dan per
 - `Bf8::from_sorted_hashes(&hashes)`：memerlukan susunan menaik yang ketat, menjimatkan isihan dan penyalinan, sesuai untuk hash yang sudah tersusun semasa peringkat pembinaan SST.
 - `Bf8::from_parts(n, seed, seg_len, seg_count_len, fingerprint_li)`：membina semula penapis owned daripada deskriptor dan cap jari yang dimiliki oleh pemanggil. Pemanggil mesti terlebih dahulu mengesahkan crc32 luar dan panjang.
 - `Scratch::with_capacity(key_n)` menyediakan ruang sementara yang boleh diguna semula. `from_keys_with`, `try_from_hashes_with` dan `from_sorted_hashes_with` menggunakan semula ruang sementara yang sama untuk mengelakkan peruntukan semula tatasusunan peeling bagi setiap partition. Ruang sementara tidak disirikan; tatasusunan pembinaan tulen kira-kira 26 B/key, manakala dengan penimbal hash kira-kira 34 B/key.
+- `FastLocalBloomBuilder::with_key_count(key_cnt)` (atau `with_key_count_and_bits`): pembina penapis Bloom berblok selaras 64 bait yang direka untuk pembinaan satu laluan secara penstriman; panggil `push_hash` untuk menetapkan bit secara terus tanpa menyimpan tatasusunan hash lengkap, manakala `finish()` mengembalikan `None` apabila input kosong. Anda boleh menggunakan `byte_len_for_keys` untuk menganggar bilangan bait yang perlu diperuntukkan terlebih dahulu.
 
 ### Pertanyaan
 
@@ -147,4 +160,4 @@ Pembinaan Binary Fuse mungkin gagal di bawah input ekstrem dan mengembalikan `Er
 
 Kerosakan kandungan cap jari tidak dapat dikesan melalui pengesahan susun atur. Bahagian baca mesti terlebih dahulu mengesahkan crc32 luar, kemudian memanggil `Ref::from_parts`; melangkau pengesahan mungkin menyalahtafsirkan kunci yang wujud sebagai tidak wujud. Susun atur yang tidak konsisten mengembalikan `Error::InvalidLayout` atau `Error::LengthMismatch`.
 
-Pelaksanaan bergantung pada [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) dan [ihash](https://crates.io/crates/ihash), semuanya boleh digunakan dengan `no_std`.
+Pelaksanaan ini bergantung pada [fearless_simd](https://crates.io/crates/fearless_simd), [libm](https://crates.io/crates/libm), [thiserror](https://crates.io/crates/thiserror) dan [ihash](https://crates.io/crates/ihash), yang kesemuanya boleh digunakan dalam `no_std`. Apabila ciri `std` diaktifkan, `FastLocalBloom`, `FastBloom` dan `Ribbon` akan mengaktifkan pecutan vektor antara platform secara automatik melalui `fearless_simd`; jika tidak, ia akan beralih kepada pelaksanaan skalar.
