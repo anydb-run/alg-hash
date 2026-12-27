@@ -12,6 +12,7 @@
 //! the system exactly, so there are no false negatives.
 
 use alloc::{boxed::Box, vec};
+use core::mem;
 
 use fearless_simd::{Bytes, Select, Simd, SimdBase, dispatch, u8x16, u8x32, u64x4};
 
@@ -326,7 +327,7 @@ impl Ribbon {
     hash_li: impl AsRef<[u64]>,
     bits: u8,
   ) -> Result<Self> {
-    let mut buf = core::mem::take(&mut scratch.hash_li);
+    let mut buf = mem::take(&mut scratch.hash_li);
     buf.clear();
     buf.extend_from_slice(hash_li.as_ref());
     buf.sort_unstable();
@@ -348,7 +349,7 @@ impl Ribbon {
     key_li: &[K],
     bits: u8,
   ) -> Result<Self> {
-    let mut buf = core::mem::take(&mut scratch.hash_li);
+    let mut buf = mem::take(&mut scratch.hash_li);
     buf.clear();
     buf.extend(key_li.iter().map(|key| ihash::hash64(key.as_ref())));
     buf.sort_unstable();
