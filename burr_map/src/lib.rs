@@ -40,15 +40,8 @@ pub struct BurrMap {
 }
 
 impl BurrMap {
-  /// Builds from pre-hashed `(hash, val)` pairs with value width `bits` in `1..=64`.
-  ///
-  /// Values are masked to the lowest `bits` bits. Duplicate input hashes return
-  /// [`Error::DuplicateKey`].
-  pub fn from_pairs(pair_li: &[(u64, u64)], bits: u8) -> Result<Self, Error> {
-    if bits == 0 || bits > 64 {
-      return Err(Error::InvalidBits);
-    }
-    let len = u32::try_from(pair_li.len()).map_err(|_| Error::InvalidLayout)?;
+  fn from_owned_pairs(mut sorted: Vec<(u64, u64)>, bits: u8) -> Result<Self, Error> {
+    let len = u32::try_from(sorted.len()).map_err(|_| Error::InvalidLayout)?;
     if len == 0 {
       return Ok(Self {
         len: 0,
@@ -58,8 +51,6 @@ impl BurrMap {
         fallback: Box::new([]),
       });
     }
-    let mask = mask_for_bits(bits);
-    let mut sorted: Vec<(u64, u64)> = pair_li.iter().map(|&(h, v)| (h, v & mask)).collect();
     sorted.sort_unstable_by_key(|&(h, _)| h);
     if sorted.windows(2).any(|w| w[0].0 == w[1].0) {
       return Err(Error::DuplicateKey);
@@ -76,6 +67,22 @@ impl BurrMap {
     })
   }
 
+  /// Builds from pre-hashed `(hash, val)` pairs with value width `bits` in `1..=64`.
+  ///
+  /// Values are masked to the lowest `bits` bits. Duplicate input hashes return
+  /// [`Error::DuplicateKey`].
+  pub fn from_pairs(pair_li: &[(u64, u64)], bits: u8) -> Result<Self, Error> {
+    if bits == 0 || bits > 64 {
+      return Err(Error::InvalidBits);
+    }
+    if pair_li.is_empty() {
+      return Self::from_owned_pairs(Vec::new(), bits);
+    }
+    let mask = mask_for_bits(bits);
+    let sorted: Vec<(u64, u64)> = pair_li.iter().map(|&(h, v)| (h, v & mask)).collect();
+    Self::from_owned_pairs(sorted, bits)
+  }
+
   /// Builds from byte-slice keys and values, hashing each key with `ihash::hash64`.
   ///
   /// Values are masked to the lowest `bits` bits. Duplicate key hashes return
@@ -84,12 +91,15 @@ impl BurrMap {
     if bits == 0 || bits > 64 {
       return Err(Error::InvalidBits);
     }
+    if pair_li.is_empty() {
+      return Self::from_owned_pairs(Vec::new(), bits);
+    }
     let mut hashed = Vec::with_capacity(pair_li.len());
     let mask = mask_for_bits(bits);
     for (key, val) in pair_li {
       hashed.push((ihash::hash64(key.as_ref()), *val & mask));
     }
-    Self::from_pairs(&hashed, bits)
+    Self::from_owned_pairs(hashed, bits)
   }
 
   /// Queries the stored value for a pre-hashed `u64` key.
