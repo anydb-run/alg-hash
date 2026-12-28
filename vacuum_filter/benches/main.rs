@@ -1,6 +1,6 @@
 use std::{hint::black_box, time::Instant};
 
-use vacuum_filter::{Vf8, Vf16};
+use vacuum_filter::{ScalarProbe, Vf8, Vf16};
 
 const ITEM_N: usize = 200_000;
 const PROBE_N: usize = 200_000;

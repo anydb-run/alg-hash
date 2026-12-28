@@ -15,10 +15,12 @@ include = ["/src/", "/examples/", "/tests/", "/benches/", "/README.md"]
 [features]
 default = ["std"]
 std = ["fearless_simd/std"]
+test-support = []
 
 [[bench]]
 name = "main"
 harness = false
+required-features = ["test-support"]
 
 [dependencies]
 fearless_simd = { version = "1.4.0", default-features = false }

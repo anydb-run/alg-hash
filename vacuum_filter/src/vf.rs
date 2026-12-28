@@ -86,18 +86,6 @@ fn next_slot(rng: &mut u64) -> usize {
 }
 
 #[inline(always)]
-fn contains_scalar_pair<T: SlotSpec>(b1: [T; 4], b2: [T; 4], fp: T) -> bool {
-  b1[0] == fp
-    || b1[1] == fp
-    || b1[2] == fp
-    || b1[3] == fp
-    || b2[0] == fp
-    || b2[1] == fp
-    || b2[2] == fp
-    || b2[3] == fp
-}
-
-#[inline(always)]
 fn probe_pair<T: SlotSpec>(bucket_li: &[[T; 4]], ar_mask: usize, hash: u64) -> (T, usize, usize) {
   let bucket_n = bucket_li.len();
   let fp = T::from_hash(hash);
@@ -358,24 +346,6 @@ impl Vf8 {
     self.len = 0;
     self.rng = INIT_RNG;
   }
-
-  #[doc(hidden)]
-  #[inline]
-  pub fn contains_hash_scalar(&self, hash: u64) -> bool {
-    if self.bucket_li.is_empty() {
-      return false;
-    }
-    let (fp, i1, i2) = probe_pair(&self.bucket_li, self.ar_mask, hash);
-    contains_scalar_pair(self.bucket_li[i1], self.bucket_li[i2], fp)
-  }
-
-  #[doc(hidden)]
-  pub fn contains_batch_scalar(&self, hash_li: &[u64], out: &mut [bool]) {
-    let n = hash_li.len().min(out.len());
-    for idx in 0..n {
-      out[idx] = self.contains_hash_scalar(hash_li[idx]);
-    }
-  }
 }
 
 /// Dynamic 16-bit fingerprint Vacuum Filter (`u16` slots, ~0.01-0.02% false positive rate at ~90% load).
@@ -542,22 +512,48 @@ impl Vf16 {
     self.len = 0;
     self.rng = INIT_RNG;
   }
+}
 
-  #[doc(hidden)]
-  #[inline]
-  pub fn contains_hash_scalar(&self, hash: u64) -> bool {
-    if self.bucket_li.is_empty() {
-      return false;
-    }
-    let (fp, i1, i2) = probe_pair(&self.bucket_li, self.ar_mask, hash);
-    contains_scalar_pair(self.bucket_li[i1], self.bucket_li[i2], fp)
+#[cfg(feature = "test-support")]
+#[inline(always)]
+fn contains_hash_scalar_slots<T: SlotSpec>(
+  bucket_li: &[[T; SLOT_PER_BUCKET]],
+  ar_mask: usize,
+  hash: u64,
+) -> bool {
+  if bucket_li.is_empty() {
+    return false;
   }
+  let (fp, i1, i2) = probe_pair(bucket_li, ar_mask, hash);
+  bucket_li[i1].contains(&fp) || bucket_li[i2].contains(&fp)
+}
 
-  #[doc(hidden)]
-  pub fn contains_batch_scalar(&self, hash_li: &[u64], out: &mut [bool]) {
-    let n = hash_li.len().min(out.len());
-    for idx in 0..n {
-      out[idx] = self.contains_hash_scalar(hash_li[idx]);
+/// Scalar reference lookup helpers gated by `test-support` for SIMD parity tests and benchmarks.
+#[cfg(feature = "test-support")]
+pub trait ScalarProbe {
+  /// Queries a pre-hashed 64-bit value using scalar slot comparison.
+  fn contains_hash_scalar(&self, hash: u64) -> bool;
+
+  /// Queries a batch of pre-hashed values into `out` using scalar slot comparison.
+  fn contains_batch_scalar(&self, hash_li: &[u64], out: &mut [bool]) {
+    for (dst, &h) in out.iter_mut().zip(hash_li) {
+      *dst = self.contains_hash_scalar(h);
     }
+  }
+}
+
+#[cfg(feature = "test-support")]
+impl ScalarProbe for Vf8 {
+  #[inline]
+  fn contains_hash_scalar(&self, hash: u64) -> bool {
+    contains_hash_scalar_slots(&self.bucket_li, self.ar_mask, hash)
+  }
+}
+
+#[cfg(feature = "test-support")]
+impl ScalarProbe for Vf16 {
+  #[inline]
+  fn contains_hash_scalar(&self, hash: u64) -> bool {
+    contains_hash_scalar_slots(&self.bucket_li, self.ar_mask, hash)
   }
 }

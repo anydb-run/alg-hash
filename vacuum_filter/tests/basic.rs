@@ -1,3 +1,5 @@
+#[cfg(feature = "test-support")]
+use vacuum_filter::ScalarProbe;
 use vacuum_filter::{Error, Vf8, Vf16};
 
 fn gen_hash_li(prefix: u64, n: usize) -> Vec<u64> {
@@ -287,6 +289,42 @@ fn zero_fingerprint_remapping_and_clear() {
 }
 
 #[test]
+fn batch_vs_single_parity() {
+  let item_n = 4_000usize;
+  let insert_li = gen_hash_li(51, item_n);
+  let mut probe_li = insert_li[..2_000].to_vec();
+  probe_li.extend(gen_hash_li(52, 2_003)); // odd length exercises tail path
+
+  let mut vf8 = Vf8::with_capacity(item_n);
+  let mut vf16 = Vf16::with_capacity(item_n);
+  for &h in &insert_li {
+    vf8.insert_hash(h).expect("vf8 insert");
+    vf16.insert_hash(h).expect("vf16 insert");
+  }
+
+  let mut batch8 = vec![false; probe_li.len()];
+  let single8: Vec<bool> = probe_li.iter().map(|&h| vf8.contains_hash(h)).collect();
+  vf8.contains_batch(&probe_li, &mut batch8);
+  assert_eq!(batch8, single8);
+
+  let mut batch16 = vec![false; probe_li.len()];
+  let single16: Vec<bool> = probe_li.iter().map(|&h| vf16.contains_hash(h)).collect();
+  vf16.contains_batch(&probe_li, &mut batch16);
+  assert_eq!(batch16, single16);
+
+  // Overlapping prefix semantics when `out` is shorter than `probe_li`.
+  let mut short = [true; 5];
+  vf8.contains_batch(&probe_li, &mut short);
+  assert_eq!(&short[..], &single8[..5]);
+
+  // Empty slice leaves output untouched.
+  let mut intact = [true; 2];
+  vf8.contains_batch(&[], &mut intact);
+  assert_eq!(intact, [true, true]);
+}
+
+#[cfg(feature = "test-support")]
+#[test]
 fn batch_simd_vs_scalar_parity() {
   let item_n = 4_000usize;
   let insert_li = gen_hash_li(51, item_n);
@@ -311,6 +349,11 @@ fn batch_simd_vs_scalar_parity() {
   vf16.contains_batch(&probe_li, &mut simd16);
   vf16.contains_batch_scalar(&probe_li, &mut scalar16);
   assert_eq!(simd16, scalar16);
+
+  for &h in &probe_li {
+    assert_eq!(vf8.contains_hash(h), vf8.contains_hash_scalar(h));
+    assert_eq!(vf16.contains_hash(h), vf16.contains_hash_scalar(h));
+  }
 
   // Overlapping prefix semantics when `out` is shorter than `probe_li`.
   let mut short = [true; 5];

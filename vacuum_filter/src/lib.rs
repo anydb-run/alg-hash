@@ -13,4 +13,6 @@ mod simd;
 mod vf;
 
 pub use error::Error;
+#[cfg(feature = "test-support")]
+pub use vf::ScalarProbe;
 pub use vf::{Vf8, Vf16};
