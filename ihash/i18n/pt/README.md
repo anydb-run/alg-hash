@@ -2,7 +2,7 @@
 
 Biblioteca de hash não criptográfica multiplataforma baseada na função de rodada do AES, com suporte a saída expandida e cifras de fluxo endereçáveis.
 
-Nas 6 máquinas `x86_64` e `aarch64` testadas, o throughput de fatias de comprimento total ocupa o primeiro lugar entre os 16 algoritmos avaliados, o `HashMap` lidera entre os algoritmos que passaram na inspeção de qualidade, e os modos de 32 / 64 / 128 / 256 bits **passam todos com zero falhas nas 20 verificações estatísticas de qualidade do [smhasher3](https://crates.io/crates/smhasher3)** (uso não criptográfico; não oferece garantia de resistência a colisões em sentido criptográfico).
+Nas 6 máquinas `x86_64` e `aarch64` testadas, o throughput de fatias de comprimento total ocupa o primeiro lugar entre os 16 algoritmos avaliados, o `HashMap` lidera entre os algoritmos que passaram na inspeção de qualidade, e os modos de 32 / 64 / 128 / 256 bits passam todos com zero falhas nas 20 verificações estatísticas de qualidade do [smhasher3](https://crates.io/crates/smhasher3) (uso não criptográfico; não oferece garantia de resistência a colisões em sentido criptográfico).
 
 Hashes não criptográficos de uso geral frequentemente enfrentam dois tipos de trade-offs de engenharia:
 

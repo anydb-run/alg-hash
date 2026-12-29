@@ -2,7 +2,7 @@
 
 Þverpallatætigildissafn sem byggir á AES-lotufalli, ekki fyrir dulritun, með stuðningi við útvíkkað úttak og streymidulritun með beinan aðgang.
 
-Í raunmælingum á 6 `x86_64` og `aarch64` vélum var skurðþvermæli af fullri lengd hæst meðal 16 þátttakandi högga, `HashMap` var hæst meðal þeirra högga sem náðu gæðaprófunum, og 32 / 64 / 128 / 256 bítar **gátu allir gengið í gegnum 20 tölfræðileg gæðaprófunir [smhasher3](https://crates.io/crates/smhasher3) án mistök** (ekki til lyktafræðilegrar notkun, engin ábending um styrk gegn hamla).
+Í raunmælingum á 6 `x86_64` og `aarch64` vélum var skurðþvermæli af fullri lengd hæst meðal 16 þátttakandi högga, `HashMap` var hæst meðal þeirra högga sem náðu gæðaprófunum, og 32 / 64 / 128 / 256 bítar gátu allir gengið í gegnum 20 tölfræðileg gæðaprófunir [smhasher3](https://crates.io/crates/smhasher3) án mistök (ekki til lyktafræðilegrar notkun, engin ábending um styrk gegn hamla).
 
 Almenn ódulritunarleg hakk standa oft frammi fyrir tveimur verkfræðilegum málamiðlunum:
 

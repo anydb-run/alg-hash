@@ -2,7 +2,7 @@
 
 Krossplattform-hashbibliotek utan kryptografi basert på AES-rundefunksjonar, med støtte for utvida utdata og adresserbar strømkisme.
 
-I praktiske testar på 6 `x86_64`- og `aarch64`-maskiner låg gjennomsetjinga ved fulllengd-skjotel høgast av dei 16 testa algoritmene, `HashMap` låg høgast blant algoritmene som passa kvalitetsprøvinga, og 32 / 64 / 128 / 256 bitar**alle passa med null feil gjennom [smhasher3](https://crates.io/crates/smhasher3) sine 20 statistiske kvalitetsprøvar** (ikkje kryptografisk bruk, gjev ikkje kryptografisk kollisjonstryggleik).
+I praktiske testar på 6 `x86_64`- og `aarch64`-maskiner låg gjennomsetjinga ved fulllengd-skjotel høgast av dei 16 testa algoritmene, `HashMap` låg høgast blant algoritmene som passa kvalitetsprøvinga, og 32 / 64 / 128 / 256 bitar alle passa med null feil gjennom [smhasher3](https://crates.io/crates/smhasher3) sine 20 statistiske kvalitetsprøvar (ikkje kryptografisk bruk, gjev ikkje kryptografisk kollisjonstryggleik).
 
 Generell ikkje-kryptografisk hashing står ofte overfor to typar ingeniørmessige avvegingar:
 

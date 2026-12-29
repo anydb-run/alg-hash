@@ -2,7 +2,7 @@
 
 Icke-kryptografiskt kryssplattformshashbibliotek baserat på AES-rundfunktioner, med stöd för utökad utdata och adresserbar strömkryptering.
 
-I verkliga tester på 6 värddatorer med `x86_64` och `aarch64` låg genomströmningen för fullängdsskivor först bland de 16 testade algoritmerna, `HashMap` låg först bland de algoritmer som klarade kvalitetstestet, och 32 / 64 / 128 / 256 bitar **klarade alla 20 uppsättningar statistiska kvalitetstester i [smhasher3](https://crates.io/crates/smhasher3) utan ett enda fel** (för icke-kryptografiskt bruk, ger ingen kryptografisk kollisionsresistensgaranti).
+I verkliga tester på 6 värddatorer med `x86_64` och `aarch64` låg genomströmningen för fullängdsskivor först bland de 16 testade algoritmerna, `HashMap` låg först bland de algoritmer som klarade kvalitetstestet, och 32 / 64 / 128 / 256 bitar klarade alla 20 uppsättningar statistiska kvalitetstester i [smhasher3](https://crates.io/crates/smhasher3) utan ett enda fel (för icke-kryptografiskt bruk, ger ingen kryptografisk kollisionsresistensgaranti).
 
 Generella icke-kryptografiska hashfunktioner möter ofta två typer av tekniska avvägningar:
 

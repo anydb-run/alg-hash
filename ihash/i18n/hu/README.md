@@ -2,7 +2,7 @@
 
 Többplatformos, nem kriptográfiai hash könyvtár AES kör-függvényen alapulva, kiterjesztett kimenettel és címezhető áramkóddal.
 
-6 `x86_64` és `aarch64` fogadószerveren végzett mérések alapján a teljes hosszúságú szeletek áthalapítási teljesítménye az 16 vizsgált algoritmus első helyén végzett, a `HashMap` pedig a minőségi teszteket átmenetett algoritmusok között az első helyen állt, és a 32 / 64 / 128 / 256 bites **verziók mind zéró hibával átmehettek a [smhasher3](https://crates.io/crates/smhasher3) 20 statisztikai minőségi prófáján** (nem kriptográfiai célra, nem nyújt kriptográfiai ütközésálló garanciát).
+6 `x86_64` és `aarch64` fogadószerveren végzett mérések alapján a teljes hosszúságú szeletek áthalapítási teljesítménye az 16 vizsgált algoritmus első helyén végzett, a `HashMap` pedig a minőségi teszteket átmenetett algoritmusok között az első helyen állt, és a 32 / 64 / 128 / 256 bites verziók mind zéró hibával átmehettek a [smhasher3](https://crates.io/crates/smhasher3) 20 statisztikai minőségi prófáján (nem kriptográfiai célra, nem nyújt kriptográfiai ütközésálló garanciát).
 
 Az általános, nem titkosító hash-eknél két típusú mérnöki kompromisszum merül fel:
 

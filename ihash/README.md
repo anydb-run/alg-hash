@@ -6,7 +6,7 @@
 
 A cross-platform non-cryptographic hash library built on the AES round function, with extendable output and addressable stream-cipher support.
 
-In real-world benchmarks across 6 `x86_64` and `aarch64` hosts, full-length slice throughput ranks first among the 16 algorithms tested, and `HashMap` ranks first among algorithms that passed quality verification. All 32 / 64 / 128 / 256-bit variants **pass all 20 statistical quality tests in [smhasher3](https://crates.io/crates/smhasher3) with zero failures** (non-cryptographic use; no cryptographic collision-resistance guarantees are provided).
+In real-world benchmarks across 6 `x86_64` and `aarch64` hosts, full-length slice throughput ranks first among the 16 algorithms tested, and `HashMap` ranks first among algorithms that passed quality verification. All 32 / 64 / 128 / 256-bit variants pass all 20 statistical quality tests in [smhasher3](https://crates.io/crates/smhasher3) with zero failures (non-cryptographic use; no cryptographic collision-resistance guarantees are provided).
 
 General-purpose non-cryptographic hashes often face two kinds of engineering trade-offs:
 

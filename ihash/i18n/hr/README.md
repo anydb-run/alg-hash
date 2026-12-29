@@ -2,7 +2,7 @@
 
 Višeplatformna ne-kriptografska hash biblioteka temeljena na AES funkciji runde, s podrškom za prošireni izlaz i adresabilni tokovni šifrir.
 
-U stvarnim mjerama na 6 `x86_64` i `aarch64` hostova, propusnost rezova pune duljine zauzima prvo mjesto među 16 testiranih algoritama, `HashMap` zauzima prvo mjesto među algoritmi koji su prošli provjeru kvalitete, a 32 / 64 / 128 / 256 bitni **svi su prošli svih 20 statističkih testova kvalitete [smhasher3](https://crates.io/crates/smhasher3) s nultim brojem neuspjeha** (ne-kriptografska upotreba, ne jamči kriptografsku otpornost na sudare).
+U stvarnim mjerama na 6 `x86_64` i `aarch64` hostova, propusnost rezova pune duljine zauzima prvo mjesto među 16 testiranih algoritama, `HashMap` zauzima prvo mjesto među algoritmi koji su prošli provjeru kvalitete, a 32 / 64 / 128 / 256 bitni svi su prošli svih 20 statističkih testova kvalitete [smhasher3](https://crates.io/crates/smhasher3) s nultim brojem neuspjeha (ne-kriptografska upotreba, ne jamči kriptografsku otpornost na sudare).
 
 Opće namjene ne-šifrirani hash često se suočava s dvije vrste inženjerskih kompromisa:
 

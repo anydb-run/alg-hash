@@ -2,7 +2,7 @@
 
 AES raundfunktsioonil põhinev platvormidevaheline mittekrüptograafiline ressitraamatukogu, toetab laiendatud väljundit ja aadressitavat vooifreid
 
-6 `x86_64` ja `aarch64` masina mõõtmistes saavutas täispikkusega lõigatu läbitulemus 16 katsetatud algoritmi seas esikoha, `HashMap` oli kvaliteedikontrolli läbinud algoritmide seas esimese kohal ning 32 / 64 / 128 / 256-bitsine **läbis kõik 20 [smhasher3](https://crates.io/crates/smhasher3) statistilist kvaliteedikontrolli testi ühtegi vigadeta** (mitükriptograafiline kasutus, ei pakuta kriptograafilist vastupanu kokkupõrgetele).
+6 `x86_64` ja `aarch64` masina mõõtmistes saavutas täispikkusega lõigatu läbitulemus 16 katsetatud algoritmi seas esikoha, `HashMap` oli kvaliteedikontrolli läbinud algoritmide seas esimese kohal ning 32 / 64 / 128 / 256-bitsine läbis kõik 20 [smhasher3](https://crates.io/crates/smhasher3) statistilist kvaliteedikontrolli testi ühtegi vigadeta (mitükriptograafiline kasutus, ei pakuta kriptograafilist vastupanu kokkupõrgetele).
 
 Üldotstarbelised mittekrüptograafilised räside peavad sageli tegema kahte tüüpi insenertehnilisi kompromisse:
 

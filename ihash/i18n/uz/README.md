@@ -2,7 +2,7 @@
 
 AES davr funksiyasiga asoslangan kross-platforma kriptografik bo'lmagan hash kutubxonasi, kengaytirilgan chiqish va manzilga ega oqim shifrlashini qo'llab-quvvatlaydi.
 
-6 ta `x86_64` va `aarch64` makinalarda o‘tkazilgan amaliy testlarda to‘liq uzunlikdagi slayslar oqim qobiliyati 16 ta sinovdan o‘tgan algoritmlar orasida birinchi o‘rinda joylandi, `HashMap` esa sifat tekshiruvdan o‘tgan algoritmlar ichida birinchi o‘rinda bo‘ldi; 32 / 64 / 128 / 256 bitning **barchasi yutqsiz [smhasher3](https://crates.io/crates/smhasher3) ning 20 ta statistik sifat tekshiruvini muvaffaqiyatli o‘tkazdi** (kriptografiya maqsadida emas, kriptografik to‘qnashuvga chidamlilik kafolati berilmaydi).
+6 ta `x86_64` va `aarch64` makinalarda o‘tkazilgan amaliy testlarda to‘liq uzunlikdagi slayslar oqim qobiliyati 16 ta sinovdan o‘tgan algoritmlar orasida birinchi o‘rinda joylandi, `HashMap` esa sifat tekshiruvdan o‘tgan algoritmlar ichida birinchi o‘rinda bo‘ldi; 32 / 64 / 128 / 256 bitning barchasi yutqsiz [smhasher3](https://crates.io/crates/smhasher3) ning 20 ta statistik sifat tekshiruvini muvaffaqiyatli o‘tkazdi (kriptografiya maqsadida emas, kriptografik to‘qnashuvga chidamlilik kafolati berilmaydi).
 
 Umumiy kriptografik bo‘lmagan xeshlar odatda ikki turdagi muhandislik kompromisslariga duch keladi:
 

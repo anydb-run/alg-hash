@@ -2,7 +2,7 @@
 
 Leabharlann hash neo-chrioptografach thar-àrd-ùrlair stèidhichte air foincsean cuairt AES, a' toirt taic do thoradh leudaichte agus do shreath-chrioptair a ghabhas seòladh.
 
-Ann an deuchainnean practaigeach air 6 hostaichean `x86_64` agus `aarch64`, tha tro-chur sliseagan làn-fhaid a’ tighinn sa chiad àite am measg 16 algairim a chaidh a dheuchainn, agus tha `HashMap` sa chiad àite am measg nan algairim a chaidh tro sgrùdadh càileachd, agus **thàinig 32 / 64 / 128 / 256-bit uile tro 20 seata de dheuchainnean càileachd staitistigeach [smhasher3](https://crates.io/crates/smhasher3) le neoni fàiligeadh** (airson cleachdadh neo-chrioptach, chan eil e a’ toirt barantas seasaimh an aghaidh bualaidh crioptaich).
+Ann an deuchainnean practaigeach air 6 hostaichean `x86_64` agus `aarch64`, tha tro-chur sliseagan làn-fhaid a’ tighinn sa chiad àite am measg 16 algairim a chaidh a dheuchainn, agus tha `HashMap` sa chiad àite am measg nan algairim a chaidh tro sgrùdadh càileachd, agus thàinig 32 / 64 / 128 / 256-bit uile tro 20 seata de dheuchainnean càileachd staitistigeach [smhasher3](https://crates.io/crates/smhasher3) le neoni fàiligeadh (airson cleachdadh neo-chrioptach, chan eil e a’ toirt barantas seasaimh an aghaidh bualaidh crioptaich).
 
 Bidh hasadh coitcheann neo-chrioptach gu tric a' cur aghaidh air dà sheòrsa de cho-rèiteachaidhean innleadaireachd：
 

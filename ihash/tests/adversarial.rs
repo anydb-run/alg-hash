@@ -330,24 +330,27 @@ fn build_hasher_consecutive_maps_independent() -> Void {
   let handle_li: Vec<_> = (0..8)
     .map(|_| {
       let sub_key_li = key_li.clone();
-      thread::spawn(move || {
-        let mut prev_li = Vec::with_capacity(128);
-        for _ in 0..128 {
-          let bh = IBuildHasher::default();
-          let mut out_li = Vec::with_capacity(sub_key_li.len());
-          for k in &sub_key_li {
-            out_li.push(bh.hash_one(k));
+      thread::Builder::new()
+        .stack_size(8 * 1024 * 1024)
+        .spawn(move || {
+          let mut prev_li = Vec::with_capacity(128);
+          for _ in 0..128 {
+            let bh = IBuildHasher::default();
+            let mut out_li = Vec::with_capacity(sub_key_li.len());
+            for k in &sub_key_li {
+              out_li.push(bh.hash_one(k));
+            }
+            prev_li.push(out_li[0]);
           }
-          prev_li.push(out_li[0]);
-        }
-        prev_li.sort_unstable();
-        prev_li.dedup();
-        assert_eq!(
-          prev_li.len(),
-          128,
-          "consecutive maps in thread repeated hash"
-        );
-      })
+          prev_li.sort_unstable();
+          prev_li.dedup();
+          assert_eq!(
+            prev_li.len(),
+            128,
+            "consecutive maps in thread repeated hash"
+          );
+        })
+        .expect("spawn thread")
     })
     .collect();
 

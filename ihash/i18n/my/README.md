@@ -2,7 +2,7 @@
 
 AES round function အခြေခံ cross-platform non-cryptographic hash library ဖြစ်ပြီး extended output နှင့် addressable stream cipher ကို support လုပ်ထားသည်။
 
-`x86_64` နှင့် `aarch64` host 6 လုံးတွင် လက်တွေ့စမ်းသပ်မှု၌ အရှည်အားလုံးအတွက် slice throughput သည် ပါဝင်စမ်းသပ်သည့် algorithm 16 ခုအနက် ပထမနေရာရပြီး `HashMap` သည် အရည်အသွေးစစ်ဆေးမှု အောင်မြင်သည့် algorithm များအနက် ပထမနေရာရကာ 32 / 64 / 128 / 256 bit သည် **အားလုံး ကျရှုံးမှုမရှိဘဲ [smhasher3](https://crates.io/crates/smhasher3) ၏ စာရင်းအင်းဆိုင်ရာ အရည်အသွေးစမ်းသပ်မှု 20 စုံကို အောင်မြင်ခဲ့သည်**（cryptographic မဟုတ်သော အသုံးအတွက်ဖြစ်ပြီး cryptographic collision resistance အာမခံချက် မပေးပါ）။
+`x86_64` နှင့် `aarch64` host 6 လုံးတွင် လက်တွေ့စမ်းသပ်မှု၌ အရှည်အားလုံးအတွက် slice throughput သည် ပါဝင်စမ်းသပ်သည့် algorithm 16 ခုအနက် ပထမနေရာရပြီး `HashMap` သည် အရည်အသွေးစစ်ဆေးမှု အောင်မြင်သည့် algorithm များအနက် ပထမနေရာရကာ 32 / 64 / 128 / 256 bit သည် အားလုံး ကျရှုံးမှုမရှိဘဲ [smhasher3](https://crates.io/crates/smhasher3) ၏ စာရင်းအင်းဆိုင်ရာ အရည်အသွေးစမ်းသပ်မှု 20 စုံကို အောင်မြင်ခဲ့သည်（cryptographic မဟုတ်သော အသုံးအတွက်ဖြစ်ပြီး cryptographic collision resistance အာမခံချက် မပေးပါ）။
 
 အထွေထွေ ကုဒ်ဝှက်မထားသော (non-cryptographic) hash များတွင် အင်ဂျင်နီယာဆိုင်ရာ ရွေးချယ်မှုများ အမျိုးအစားနှစ်မျိုး ရင်ဆိုင်ရလေ့ရှိသည် -
 

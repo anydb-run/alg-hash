@@ -2,7 +2,7 @@
 
 Librairie de hachage non cryptographique multiplateforme basée sur la fonction de tour AES, prenant en charge la sortie étendue et les chiffrements de flux adressables.
 
-Sur 6 hôtes `x86_64` et `aarch64` en conditions réelles, le débit en tranches de longueur complète se classe premier parmi les 16 algorithmes testés, `HashMap` se classe premier parmi les algorithmes ayant passé les contrôles qualité, et les variantes à 32 / 64 / 128 / 256 bits **ont toutes validé sans aucun échec les 20 séries de tests statistiques de qualité de [smhasher3](https://crates.io/crates/smhasher3)** (usage non cryptographique, aucune garantie de résistance aux collisions au sens cryptographique).
+Sur 6 hôtes `x86_64` et `aarch64` en conditions réelles, le débit en tranches de longueur complète se classe premier parmi les 16 algorithmes testés, `HashMap` se classe premier parmi les algorithmes ayant passé les contrôles qualité, et les variantes à 32 / 64 / 128 / 256 bits ont toutes validé sans aucun échec les 20 séries de tests statistiques de qualité de [smhasher3](https://crates.io/crates/smhasher3) (usage non cryptographique, aucune garantie de résistance aux collisions au sens cryptographique).
 
 Les hachages non cryptographiques génériques sont souvent confrontés à deux types de compromis d'ingénierie :
 

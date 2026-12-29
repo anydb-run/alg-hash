@@ -2,7 +2,7 @@
 
 AES tur fonksiyonlarına dayalı, platformlar arası şifreleme dışı hash kütüphanesi; genişletilmiş çıktı ve adreslenebilir akış şifresi destekler.
 
-6 `x86_64` ve `aarch64` ana makinede yapılan ölçüm testlerinde, tam uzunluklu dilim geçirgenliği 16 test edilen algoritma arasında ilk sırada yer almış, `HashMap` kalite testlerinden geçen algoritmalar arasında ilk sırada olmuş ve 32 / 64 / 128 / 256 bit**tümü sıfır hata ile [smhasher3](https://crates.io/crates/smhasher3) 20 istatistiksel kalite test setini başarıyla geçmiştir** (kriptografik olmayan kullanım; kriptografik çarpışma direnci garantisi sağlanmaz).
+6 `x86_64` ve `aarch64` ana makinede yapılan ölçüm testlerinde, tam uzunluklu dilim geçirgenliği 16 test edilen algoritma arasında ilk sırada yer almış, `HashMap` kalite testlerinden geçen algoritmalar arasında ilk sırada olmuş ve 32 / 64 / 128 / 256 bit tümü sıfır hata ile [smhasher3](https://crates.io/crates/smhasher3) 20 istatistiksel kalite test setini başarıyla geçmiştir (kriptografik olmayan kullanım; kriptografik çarpışma direnci garantisi sağlanmaz).
 
 Genel amaçlı şifrelemesiz hash fonksiyonları genellikle iki tür mühendislik ödünleşimiyle karşı karşıya kalır:
 

@@ -2,7 +2,7 @@
 
 Biblioteka haszująca niekryptograficzna, wieloplatformowa, oparta na funkcji rundy AES, z obsługą rozszerzonego wyjścia i adresowalnego strumieniowego szyfrowania.
 
-W testach na 6 hostach `x86_64` i `aarch64` przepustowość pełnych przekrojów zajęła pierwsze miejsce wśród 16 testowanych algorytmów, `HashMap` zajął pierwsze miejsce wśród algorytmów, które przeszły testy jakości, a wersje 32-/64-/128-/256-bitowe **wszystkie z zerową liczbą porażek przeszły 20 zestawów statystycznych testów jakości [smhasher3](https://crates.io/crates/smhasher3)** (zastosowanie niekryptograficzne; nie zapewnia odporności na kolizje w kryptografii).
+W testach na 6 hostach `x86_64` i `aarch64` przepustowość pełnych przekrojów zajęła pierwsze miejsce wśród 16 testowanych algorytmów, `HashMap` zajął pierwsze miejsce wśród algorytmów, które przeszły testy jakości, a wersje 32-/64-/128-/256-bitowe wszystkie z zerową liczbą porażek przeszły 20 zestawów statystycznych testów jakości [smhasher3](https://crates.io/crates/smhasher3) (zastosowanie niekryptograficzne; nie zapewnia odporności na kolizje w kryptografii).
 
 Uniwersalne niekryptograficzne funkcje skrótu często wiążą się z dwoma rodzajami kompromisów inżynieryjnych:
 

@@ -2,7 +2,7 @@
 
 Prekloplatna nekriptografska knjižnica za razlaganje, temelječa na AES krogovnih funkcijah, s podporo razširenega izhoda in naslovljivim tokovnim šifrom.
 
-Train pri meritvah na 6 gostiteljih `x86_64` in `aarch64` je prepustnost za rezine polne dolžine zasedla prvo mesto med 16 testiranimi algoritmi, `HashMap` pa prvo mesto med algoritmi, ki so prestali preverjanje kakovosti, pri čemer so 32 / 64 / 128 / 256-bitne **vse brez napak prestale 20 naborov statističnih preverjanj kakovosti [smhasher3](https://crates.io/crates/smhasher3)** (za nekriptografske namene, brez kriptografske garancije odpornosti proti trkom).
+Train pri meritvah na 6 gostiteljih `x86_64` in `aarch64` je prepustnost za rezine polne dolžine zasedla prvo mesto med 16 testiranimi algoritmi, `HashMap` pa prvo mesto med algoritmi, ki so prestali preverjanje kakovosti, pri čemer so 32 / 64 / 128 / 256-bitne vse brez napak prestale 20 naborov statističnih preverjanj kakovosti [smhasher3](https://crates.io/crates/smhasher3) (za nekriptografske namene, brez kriptografske garancije odpornosti proti trkom).
 
 Splošne nekriptografske zgoščevalne funkcije se pogosto soočajo z dvema vrstama inženirskih kompromisov:
 

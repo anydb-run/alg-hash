@@ -2,7 +2,7 @@
 
 Platformonafhankelijke niet-cryptografische hashbibliotheek op basis van AES-rondefuncties, met ondersteuning voor uitbreidbare uitvoer en adresseerbare streamcipher.
 
-Bij praktijktests op 6 hosts met `x86_64` en `aarch64` was de doorvoer bij slices van volledige lengte de hoogste van alle 16 geteste algoritmen, stond `HashMap` op de eerste plaats van de algoritmen die de kwaliteitstests doorstonden en **slaagden de 32-, 64-, 128- en 256-bitsversies allemaal zonder enige fout voor de 20 statistische kwaliteitstests van [smhasher3](https://crates.io/crates/smhasher3)** (niet bedoeld voor cryptografisch gebruik; er wordt geen cryptografische botsingsbestendigheid gegarandeerd).
+Bij praktijktests op 6 hosts met `x86_64` en `aarch64` was de doorvoer bij slices van volledige lengte de hoogste van alle 16 geteste algoritmen, stond `HashMap` op de eerste plaats van de algoritmen die de kwaliteitstests doorstonden en slaagden de 32-, 64-, 128- en 256-bitsversies allemaal zonder enige fout voor de 20 statistische kwaliteitstests van [smhasher3](https://crates.io/crates/smhasher3) (niet bedoeld voor cryptografisch gebruik; er wordt geen cryptografische botsingsbestendigheid gegarandeerd).
 
 Generieke niet-cryptografische hashes kennen vaak twee soorten technische afwegingen:
 

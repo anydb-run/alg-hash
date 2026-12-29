@@ -2,7 +2,7 @@
 
 AES bira-funtzioetan oinarritutako plataforma-arte ez-kriptografiko hash liburutegia, irteera hedatua eta adresagarriko fluxu-mitsela onartzen duena.
 
-6 `x86_64` eta `aarch64` ostalarietan egindako neurketa errealeetan, luzera osoko euskarri-bidezko pasabidea 16 algoritmo neurtutakoetan lehen postuan kokatzen da, `HashMap` kalitate-egiaztapenak gainditutako algoritmoetan lehen postuan dago, eta 32 / 64 / 128 / 256 bit **osorik zero porrotamenduz gainditu dituzte [smhasher3](https://crates.io/crates/smhasher3) en 20 estatistika kalitate-egiaztapen konjuntua** (kriptografia-helbururik, kriptografiko kolision-erresistentzia-bermarik ematen du).
+6 `x86_64` eta `aarch64` ostalarietan egindako neurketa errealeetan, luzera osoko euskarri-bidezko pasabidea 16 algoritmo neurtutakoetan lehen postuan kokatzen da, `HashMap` kalitate-egiaztapenak gainditutako algoritmoetan lehen postuan dago, eta 32 / 64 / 128 / 256 bit osorik zero porrotamenduz gainditu dituzte [smhasher3](https://crates.io/crates/smhasher3) en 20 estatistika kalitate-egiaztapen konjuntua (kriptografia-helbururik, kriptografiko kolision-erresistentzia-bermarik ematen du).
 
 Hash ez-kriptografiko orokorrek bi ingeniaritza-konpromiso mota izaten dituzte sarritan:
 

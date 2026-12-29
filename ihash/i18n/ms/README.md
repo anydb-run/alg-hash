@@ -2,7 +2,7 @@
 
 Pustaka cincang bukan kriptografi merentas platform berasaskan fungsi pusingan AES, menyokong output boleh dikembangkan dan sifer aliran boleh dialamat.
 
-Dalam ujian amali pada 6 hos `x86_64` dan `aarch64`, kelulusan potongan sepanjang penuh menduduki tempat teratas dalam 16 algoritma yang diuji, `HashMap` menduduki tempat teratas dalam kalangan algoritma yang lulus pemeriksaan kualiti, dan 32 / 64 / 128 / 256 bit **lulus sepenuhnya tanpa sebarang kegagalan dalam 20 set ujian kualiti statistik [smhasher3](https://crates.io/crates/smhasher3)** (kegunaan bukan kriptografi, tiada jaminan ketahanan pertembungan kriptografi).
+Dalam ujian amali pada 6 hos `x86_64` dan `aarch64`, kelulusan potongan sepanjang penuh menduduki tempat teratas dalam 16 algoritma yang diuji, `HashMap` menduduki tempat teratas dalam kalangan algoritma yang lulus pemeriksaan kualiti, dan 32 / 64 / 128 / 256 bit lulus sepenuhnya tanpa sebarang kegagalan dalam 20 set ujian kualiti statistik [smhasher3](https://crates.io/crates/smhasher3) (kegunaan bukan kriptografi, tiada jaminan ketahanan pertembungan kriptografi).
 
 Hash bukan penyulit umum sering menghadapi dua jenis pengorbanan kejuruteraan:
 

@@ -2,7 +2,7 @@
 
 Eine plattformübergreifende, kryptografisch nicht geschützte Hash-Bibliothek auf Basis der AES-Rundenfunktion mit Unterstützung für erweiterbare Ausgabe und adressierbare Stromchiffren.
 
-In praxisnahen Tests auf 6 `x86_64`- und `aarch64`-Hosts liegt der Durchsatz bei Slices voller Länge an erster Stelle unter 16 getesteten Algorithmen, `HashMap` an erster Stelle unter den Algorithmen, die die Qualitätstests bestanden haben, und 32 / 64 / 128 / 256 Bit **bestehen alle 20 statistischen Qualitätstests von [smhasher3](https://crates.io/crates/smhasher3) ohne einen einzigen Fehlschlag** (nicht für kryptografische Zwecke; es wird keine kryptografische Kollisionsresistenz garantiert).
+In praxisnahen Tests auf 6 `x86_64`- und `aarch64`-Hosts liegt der Durchsatz bei Slices voller Länge an erster Stelle unter 16 getesteten Algorithmen, `HashMap` an erster Stelle unter den Algorithmen, die die Qualitätstests bestanden haben, und 32 / 64 / 128 / 256 Bit bestehen alle 20 statistischen Qualitätstests von [smhasher3](https://crates.io/crates/smhasher3) ohne einen einzigen Fehlschlag (nicht für kryptografische Zwecke; es wird keine kryptografische Kollisionsresistenz garantiert).
 
 Universelle nicht-kryptografische Hashfunktionen stehen typischerweise vor zwei Arten von technischen Abwägungen:
 

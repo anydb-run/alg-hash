@@ -2,7 +2,7 @@
 
 Krydsplatforms-, ikke-kryptografisk hash-bibliotek baseret på AES-rundfunktioner, med understøttelse af udvidet output og adresserbar strømkrypto.
 
-Ved praktiske målinger på 6 `x86_64`- og `aarch64`-værter toppede fuldlængde-slice-gennemstrømningen blandt de 16 testede algoritmer, og `HashMap` rangerede som nummer 1 blandt algoritmerne, der bestod kvalitetstestene. Derudover gennemførte alle bitstørrelser 32 / 64 / 128 / 256 **alle uden et eneste fejlskud [smhasher3](https://crates.io/crates/smhasher3)'s 20 statistiske kvalitetstests** (ikke kryptografisk anvendelse; ingen kryptografiske garantier mod kollisioner).
+Ved praktiske målinger på 6 `x86_64`- og `aarch64`-værter toppede fuldlængde-slice-gennemstrømningen blandt de 16 testede algoritmer, og `HashMap` rangerede som nummer 1 blandt algoritmerne, der bestod kvalitetstestene. Derudover gennemførte alle bitstørrelser 32 / 64 / 128 / 256 alle uden et eneste fejlskud [smhasher3](https://crates.io/crates/smhasher3)'s 20 statistiske kvalitetstests (ikke kryptografisk anvendelse; ingen kryptografiske garantier mod kollisioner).
 
 Almindelige ikke-kryptografiske hashfunktioner står ofte over for to slags ingeniørmæssige afvejninger:
 

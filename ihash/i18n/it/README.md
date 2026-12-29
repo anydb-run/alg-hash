@@ -2,7 +2,7 @@
 
 Libreria di hash non crittografica multipiattaforma basata sulle funzioni di round AES, con supporto per output esteso e cifrari di flusso indirizzabili.
 
-Nei test condotti su 6 host `x86_64` e `aarch64`, il throughput delle slice a lunghezza intera si colloca al primo posto tra i 16 algoritmi sottoposti a benchmark, `HashMap` si posiziona al primo posto tra gli algoritmi che hanno superato i controlli di qualità, e i bit a 32 / 64 / 128 / 256 **hanno tutti superato le 20 suite di test statistici di qualità di [smhasher3](https://crates.io/crates/smhasher3) con zero fallimenti** (uso non crittografico; non vengono fornite garanzie di resistenza alle collisioni di tipo crittografico).
+Nei test condotti su 6 host `x86_64` e `aarch64`, il throughput delle slice a lunghezza intera si colloca al primo posto tra i 16 algoritmi sottoposti a benchmark, `HashMap` si posiziona al primo posto tra gli algoritmi che hanno superato i controlli di qualità, e i bit a 32 / 64 / 128 / 256 hanno tutti superato le 20 suite di test statistici di qualità di [smhasher3](https://crates.io/crates/smhasher3) con zero fallimenti (uso non crittografico; non vengono fornite garanzie di resistenza alle collisioni di tipo crittografico).
 
 Gli hash generici non crittografici pongono spesso due tipi di compromessi ingegneristici:
 

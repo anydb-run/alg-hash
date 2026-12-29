@@ -2,7 +2,7 @@
 
 Thư viện băm không mật mã học đa nền tảng dựa trên hàm vòng AES, hỗ trợ đầu ra mở rộng và mật mã dòng có thể định địa chỉ.
 
-Trong thực nghiệm trên 6 máy chủ `x86_64` và `aarch64`, thông lượng lát cắt toàn chiều dài đứng đầu trong 16 thuật toán được thử, `HashMap` đứng đầu trong số các thuật toán vượt qua kiểm tra chất lượng, và 32 / 64 / 128 / 256 bit **đều đạt không lỗi [smhasher3](https://crates.io/crates/smhasher3) 20 bộ kiểm tra chất lượng thống kê** (không dùng cho mục đích mật mã học, không cung cấp bảo đảm chống va chạm mật mã học).
+Trong thực nghiệm trên 6 máy chủ `x86_64` và `aarch64`, thông lượng lát cắt toàn chiều dài đứng đầu trong 16 thuật toán được thử, `HashMap` đứng đầu trong số các thuật toán vượt qua kiểm tra chất lượng, và 32 / 64 / 128 / 256 bit đều đạt không lỗi [smhasher3](https://crates.io/crates/smhasher3) 20 bộ kiểm tra chất lượng thống kê (không dùng cho mục đích mật mã học, không cung cấp bảo đảm chống va chạm mật mã học).
 
 Hàm băm phi mã hóa thông dụng thường phải đối mặt với hai đánh đổi kỹ thuật:
 

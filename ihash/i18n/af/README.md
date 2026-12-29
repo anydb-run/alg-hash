@@ -2,7 +2,7 @@
 
 'n Kruisplatform-niekriptografiese hashing-biblioteek gebaseer op die AES-rondefunksie, wat uitgesette uitvoer en adresbare stroomchiffrering ondersteun.
 
-In praktiese toetse op 6 `x86_64`- en `aarch64`-gashere beklee die deursnee deurset van volledige lengte-snyings die eerste plek onder die 16 getoetsde algoritmes; onder die algoritmes wat die gehalte-toetse slaag, beklee `HashMap` die eerste plek, en die 32 / 64 / 128 / 256-bit-weergawes het **allemaal sonder enige mislukking die 20 statistiese gehalte-toetse van [smhasher3](https://crates.io/crates/smhasher3) deurstaan** (nie vir kriptografiese gebruik nie; geen waarborge oor kriptografiese botsingsweerstand word gebied nie).
+In praktiese toetse op 6 `x86_64`- en `aarch64`-gashere beklee die deursnee deurset van volledige lengte-snyings die eerste plek onder die 16 getoetsde algoritmes; onder die algoritmes wat die gehalte-toetse slaag, beklee `HashMap` die eerste plek, en die 32 / 64 / 128 / 256-bit-weergawes het allemaal sonder enige mislukking die 20 statistiese gehalte-toetse van [smhasher3](https://crates.io/crates/smhasher3) deurstaan (nie vir kriptografiese gebruik nie; geen waarborge oor kriptografiese botsingsweerstand word gebied nie).
 
 Algemene nie-kriptografiese hashfunksies het dikwels met twee tipes ingenieursafwegings te make:
 

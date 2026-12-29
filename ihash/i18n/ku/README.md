@@ -2,7 +2,7 @@
 
 Pirtûkeke hashê ya ne-kûdrîktîkî ya nav-platformê ya ser binasekî fonksiyona dorê AES, piştgirî dide derketina firehkirî û şîfraya herikî ya xwe-gihêjbar.
 
-Di 6 `host`ên `x86_64` û `aarch64` de bi ceribandina şîn, leza tam-slicing di nav 16 algorîtmaya ceribandî de li cihê yekem e, `HashMap` di nav algorîtmayên ku lêkolîna kalîteyê derbas kirine de li cihê yekem e, û 32 / 64 / 128 / 256 bit **bi sifir şikestinan 20 ciyên lêkolîna statistikî ya kalîteyê ya [smhasher3](https://crates.io/crates/smhasher3) derbas kir** (ji bo armancên ne-kryptografîk, garantîya dijî-lêdana kryptografîk nayê peyda kirin).
+Di 6 `host`ên `x86_64` û `aarch64` de bi ceribandina şîn, leza tam-slicing di nav 16 algorîtmaya ceribandî de li cihê yekem e, `HashMap` di nav algorîtmayên ku lêkolîna kalîteyê derbas kirine de li cihê yekem e, û 32 / 64 / 128 / 256 bit bi sifir şikestinan 20 ciyên lêkolîna statistikî ya kalîteyê ya [smhasher3](https://crates.io/crates/smhasher3) derbas kir (ji bo armancên ne-kryptografîk, garantîya dijî-lêdana kryptografîk nayê peyda kirin).
 
 Hashên ne-krîptografîk ên giştî bi gelemperî bi du cûre kompromîsên endezyariyê re rûbirû dibin:
 

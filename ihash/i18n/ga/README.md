@@ -2,7 +2,7 @@
 
 Leabharlann haise tras-ardáin neamhchripteagrafaíoch bunaithe ar fheidhm babhta AES, a thacaíonn le haschur sínte agus le sífr srutha in-seolta.
 
-Ar 6 árna `x86_64` agus `aarch64` sna tástálta praiticiúla, bhí tairseach sliseán fad iomlán ar cheann na 16 alga a thriolaíodh, bhí `HashMap` ar cheann na n-alga a thréig seicne cáilíochta, agus 32 / 64 / 128 / 256 bit **nialas teip tríd na 20 tástáil cáilíochta staitistiúla [smhasher3](https://crates.io/crates/smhasher3)** (úsáid neamhchrípteach, gan ráthú frithchúplála crípteach).
+Ar 6 árna `x86_64` agus `aarch64` sna tástálta praiticiúla, bhí tairseach sliseán fad iomlán ar cheann na 16 alga a thriolaíodh, bhí `HashMap` ar cheann na n-alga a thréig seicne cáilíochta, agus 32 / 64 / 128 / 256 bit nialas teip tríd na 20 tástáil cáilíochta staitistiúla [smhasher3](https://crates.io/crates/smhasher3) (úsáid neamhchrípteach, gan ráthú frithchúplála crípteach).
 
 Bíonn dhá chineál oiriúnaithe innealtóireachta i gceist de ghnáth le haiseanna neamh-chripteagrafach ginearálta:
 

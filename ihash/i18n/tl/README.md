@@ -2,7 +2,7 @@
 
 Cross-platform na non-cryptographic hash library na batay sa AES round function, na sumusuporta sa extended output at addressable stream cipher.
 
-Sa pagsukat sa 6 na host na `x86_64` at `aarch64`, ang throughput ng full-length slice ay nasa unang lugar sa 16 algorithm na sinusukat, ang `HashMap` naman ay nasa unang lugar sa mga algorithm na pumasa sa pagsusukat ng kalidad, at ang 32 / 64 / 128 / 256-bit ay lahat ay **walang iisang pagkakamali sa 20 statistical quality test ng [smhasher3](https://crates.io/crates/smhasher3)** (hindi para sa cryptographic purpose, walang cryptographic collision-resistance guarantee).
+Sa pagsukat sa 6 na host na `x86_64` at `aarch64`, ang throughput ng full-length slice ay nasa unang lugar sa 16 algorithm na sinusukat, ang `HashMap` naman ay nasa unang lugar sa mga algorithm na pumasa sa pagsusukat ng kalidad, at ang 32 / 64 / 128 / 256-bit ay lahat ay walang iisang pagkakamali sa 20 statistical quality test ng [smhasher3](https://crates.io/crates/smhasher3) (hindi para sa cryptographic purpose, walang cryptographic collision-resistance guarantee).
 
 Ang mga general-purpose non-cryptographic hash ay kadalasang nahaharap sa dalawang uri ng engineering trade-off:
 

@@ -2,7 +2,7 @@
 
 Platform-traversa ne-kriptografia haŝa biblioteko bazita sur AES-runda funkcio, kun etendita elĵeto kaj adresebla flu-ĉifro.
 
-En 6 `x86_64` kaj `aarch64` gastomaŝinoj mezurite, la trafluojelo de plenlongaj slaboj rangis unuan inter 16 testitaj algoritmoj, `HashMap` rangis unuan inter la algoritmoj kiuj pasis la kvalitan kontrolon, kaj 32 / 64 / 128 / 256-bita **tute nul-fiasko pasis [smhasher3](https://crates.io/crates/smhasher3) 20 grupoj de statistikaj kvalitaj testoj** (ne kriptologia uzado, ne provadas kriptologiajn antikoliziajn garantiojn).
+En 6 `x86_64` kaj `aarch64` gastomaŝinoj mezurite, la trafluojelo de plenlongaj slaboj rangis unuan inter 16 testitaj algoritmoj, `HashMap` rangis unuan inter la algoritmoj kiuj pasis la kvalitan kontrolon, kaj 32 / 64 / 128 / 256-bita tute nul-fiasko pasis [smhasher3](https://crates.io/crates/smhasher3) 20 grupoj de statistikaj kvalitaj testoj (ne kriptologia uzado, ne provadas kriptologiajn antikoliziajn garantiojn).
 
 Ĝeneralaj neĉifraj haketaĵoj ofte alfrontas du specojn de inĝenieraj kompromisoj:
 

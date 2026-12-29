@@ -2,7 +2,7 @@
 
 Bibliotekë hash jo-kriptografike ndër-platformë e bazuar në funksionin e raundit AES, që mbështet dalje të zgjeruar dhe shifër rrjedhëse të adresueshme.
 
-Në 6 hosta `x86_64` dhe `aarch64` të testuara në praktikë, throughput-i i prerjes me gjatësi të plotë zë vendin e parë mes 16 algoritmeve të testuara, `HashMap` zë vendin e parë midis algoritmeve që kalojnë inspektimin e cilësisë, dhe 32 / 64 / 128 / 256 bite **kalojnë të gjitha 20 testet statistikore të cilësisë të [smhasher3](https://crates.io/crates/smhasher3) me zero dështime** (përdorim jo-kriptografik, nuk ofrohet garanci kriptografike ndaj përplasjeve).
+Në 6 hosta `x86_64` dhe `aarch64` të testuara në praktikë, throughput-i i prerjes me gjatësi të plotë zë vendin e parë mes 16 algoritmeve të testuara, `HashMap` zë vendin e parë midis algoritmeve që kalojnë inspektimin e cilësisë, dhe 32 / 64 / 128 / 256 bite kalojnë të gjitha 20 testet statistikore të cilësisë të [smhasher3](https://crates.io/crates/smhasher3) me zero dështime (përdorim jo-kriptografik, nuk ofrohet garanci kriptografike ndaj përplasjeve).
 
 Hashimi i përgjithshëm jo-kriptografik shpesh përballet me dy lloje kompromisesh inxhinierike:
 

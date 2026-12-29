@@ -2,7 +2,7 @@
 
 Biblioteca de hash no criptogràfica transplataforma basada en la funció de roda AES, amb suport per a sortida ampliada i xifrat de flux adreçable.
 
-En les proves reals en 6 ampaixos `x86_64` i `aarch64`, el rendiment de taques de longitud completa ocupa el primer lloc entre els 16 algorithms assajats, i `HashMap` ocupa el primer lloc entre els algorithms que superen les proves de qualitat; a més, els 32 / 64 / 128 / 256 bits **superen sense cap fallida les 20 proves de qualitat estadístiques de [smhasher3](https://crates.io/crates/smhasher3)** (ús no criptogràfic, no ofereix garanties de resistència a col·lisions criptogràfiques).
+En les proves reals en 6 ampaixos `x86_64` i `aarch64`, el rendiment de taques de longitud completa ocupa el primer lloc entre els 16 algorithms assajats, i `HashMap` ocupa el primer lloc entre els algorithms que superen les proves de qualitat; a més, els 32 / 64 / 128 / 256 bits superen sense cap fallida les 20 proves de qualitat estadístiques de [smhasher3](https://crates.io/crates/smhasher3) (ús no criptogràfic, no ofereix garanties de resistència a col·lisions criptogràfiques).
 
 Les funcions de hash generals no criptogràfiques solen enfrontar-se a dos tipus de compensacions d'enginyeria:
 

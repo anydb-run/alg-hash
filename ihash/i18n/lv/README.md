@@ -2,7 +2,7 @@
 
 Krossplatforma nešifrējoša haša bibliotēka, kas balstīta uz AES raunu funkcijas, ar atbalstu paplašinātajai izvadei un adresējamām straumes šifrām.
 
-Sešu `x86_64` un `aarch64` mājinu reālos testos pilna garuma šķēles caurlaidība ieņēma 1. vietu starp 16 testētajiem algoritmiem, `HashMap` ieņēma 1. vietu starp algoritmiem, kas iziesca kvalitātes pārbaudi, un 32 / 64 / 128 / 256 bitu **visi bez kļūdām iziesca 20 statistikas kvalitātes testus [smhasher3](https://crates.io/crates/smhasher3)** (nekriptogrāfiskiem mērķiem, nesniedzot kriptogrāfiskus sadursmes pretestības garantijas).
+Sešu `x86_64` un `aarch64` mājinu reālos testos pilna garuma šķēles caurlaidība ieņēma 1. vietu starp 16 testētajiem algoritmiem, `HashMap` ieņēma 1. vietu starp algoritmiem, kas iziesca kvalitātes pārbaudi, un 32 / 64 / 128 / 256 bitu visi bez kļūdām iziesca 20 statistikas kvalitātes testus [smhasher3](https://crates.io/crates/smhasher3) (nekriptogrāfiskiem mērķiem, nesniedzot kriptogrāfiskus sadursmes pretestības garantijas).
 
 Vispārīgajiem nešifrēšanas jeb vispārējiem nešifrēšanas hašiem bieži ir divas veida inženierijas kompromisi:
 

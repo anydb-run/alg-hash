@@ -2,7 +2,7 @@
 
 Llyfrgell hash anghryptograffig draws-blatfform yn seiliedig ar swyddogaethau rownd AES, yn cefnogi allbwn estynedig a seiffr ffrwd gyfeiriadwy.
 
-Yn y profion ar gywir ar 6 hoest `x86_64` a `aarch64`, roedd triniaeth toriad llawn yn gyntaf rhwng 16 algorithm a brawfodd, roedd `HashMap` yn gyntaf rhwng yr algoritmau a aeth trwy brofion ansawdd, ac roedd 32 / 64 / 128 / 256 bit**wedi gorffwys [smhasher3](https://crates.io/crates/smhasher3) 20 set prawf ansawdd ystadegol â dim methiant** (dim defnydd cryfrograffegol, dim gwarranty gwrth-dar-erbyn cryfrograffegol).
+Yn y profion ar gywir ar 6 hoest `x86_64` a `aarch64`, roedd triniaeth toriad llawn yn gyntaf rhwng 16 algorithm a brawfodd, roedd `HashMap` yn gyntaf rhwng yr algoritmau a aeth trwy brofion ansawdd, ac roedd 32 / 64 / 128 / 256 bit wedi gorffwys [smhasher3](https://crates.io/crates/smhasher3) 20 set prawf ansawdd ystadegol â dim methiant (dim defnydd cryfrograffegol, dim gwarranty gwrth-dar-erbyn cryfrograffegol).
 
 Mae hashiau cyffredinol an-gryptograffig yn aml yn wynebu dau fath o gyfaddawdau peirianneg:
 

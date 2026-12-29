@@ -2,7 +2,7 @@
 
 Et plattformuavhengig ikke-kryptografisk hash-bibliotek basert på AES-rundefunksjonen, med støtte for utvidbar utdata og adresserbar strømchiffer.
 
-I testing på 6 `x86_64`- og `aarch64`-maskiner hadde full-lengde-slicing-gjennomstrømning førsteplass blant de 16 testede algoritmene, og `HashMap` hadde førsteplass blant algoritmene som passet kvalitetskontrollen, mens 32 / 64 / 128 / 256 bit **alle med null feil passerte 20 statistiske kvalitetskontrollsett fra [smhasher3](https://crates.io/crates/smhasher3)** (ikke kryptografisk bruk, garanterer ikke kryptografisk kollisjonstrygghet).
+I testing på 6 `x86_64`- og `aarch64`-maskiner hadde full-lengde-slicing-gjennomstrømning førsteplass blant de 16 testede algoritmene, og `HashMap` hadde førsteplass blant algoritmene som passet kvalitetskontrollen, mens 32 / 64 / 128 / 256 bit alle med null feil passerte 20 statistiske kvalitetskontrollsett fra [smhasher3](https://crates.io/crates/smhasher3) (ikke kryptografisk bruk, garanterer ikke kryptografisk kollisjonstrygghet).
 
 Vanlige ikke-kryptografiske hasher står ofte overfor to typer ingeniørmessige avveininger:
 

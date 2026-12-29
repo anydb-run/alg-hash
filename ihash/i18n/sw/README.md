@@ -2,7 +2,7 @@
 
 Maktaba ya hashi isiyo ya kriptografia ya majukwaa mbalimbali inayotegemea vitendaji vya raundi vya AES, inayoauni matokeo yaliyopanuliwa na cipher ya mtiririko inayoweza kuelekezwa.
 
-Katika kipimo cha vituo vya halisi vya `x86_64` na `aarch64` viwili, kasi ya kupita vipande vya urefu kamili ilipata nafasi ya kwanza kati ya algoritimu 16 zilizopimwa, `HashMap` ilipata nafasi ya kwanza kati ya algoritimu zilizopita jaribu za ubora, na vigezo vya 32 / 64 / 128 / 256 **vyote vilipita jaribio zote 20 za ubora wa takwimu za [smhasher3](https://crates.io/crates/smhasher3) bila kushindwa** (si kwa matumizi ya kidhalilisho, hakutoi dhamana ya uwastani wa matukio ya kidhalilisho).
+Katika kipimo cha vituo vya halisi vya `x86_64` na `aarch64` viwili, kasi ya kupita vipande vya urefu kamili ilipata nafasi ya kwanza kati ya algoritimu 16 zilizopimwa, `HashMap` ilipata nafasi ya kwanza kati ya algoritimu zilizopita jaribu za ubora, na vigezo vya 32 / 64 / 128 / 256 vyote vilipita jaribio zote 20 za ubora wa takwimu za [smhasher3](https://crates.io/crates/smhasher3) bila kushindwa (si kwa matumizi ya kidhalilisho, hakutoi dhamana ya uwastani wa matukio ya kidhalilisho).
 
 Hashi za matumizi ya jumla zisizo za kriptografia mara nyingi hukumbana na aina mbili za maafikiano ya kiuhandisi:
 

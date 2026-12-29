@@ -2,7 +2,7 @@
 
 Bibliotecă de hachuire necriptografică cross-platform bazată pe funcția de rundă AES, cu suport pentru ieșiri extensibile și criptoflă adresabilă.
 
-În testele pe 6 gazde `x86_64` și `aarch64`, throughput-ul pentru slice-uri de lungime complet a ocupat primul loc printre cele 16 algoritme testate, `HashMap` a ocupat primul loc printre algoritmele care au trecut verificările de calitate, iar pe 32 / 64 / 128 / 256 de biți **toate au trecut fără nicio eșecă cele 20 de verificări statistice de calitate din [smhasher3](https://crates.io/crates/smhasher3)** (nu este destinat utilizării criptografice, nu oferă garanții de rezistență la coliziuni criptografice).
+În testele pe 6 gazde `x86_64` și `aarch64`, throughput-ul pentru slice-uri de lungime complet a ocupat primul loc printre cele 16 algoritme testate, `HashMap` a ocupat primul loc printre algoritmele care au trecut verificările de calitate, iar pe 32 / 64 / 128 / 256 de biți toate au trecut fără nicio eșecă cele 20 de verificări statistice de calitate din [smhasher3](https://crates.io/crates/smhasher3) (nu este destinat utilizării criptografice, nu oferă garanții de rezistență la coliziuni criptografice).
 
 Hashingul necriptografic general se confruntă adesea cu două tipuri de compromisuri de inginerie:
 

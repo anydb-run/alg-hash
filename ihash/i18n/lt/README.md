@@ -2,7 +2,7 @@
 
 Daugiaplatformė nekriptografinė hash biblioteka, pagrįsta AES rato funkcija, palaikanti išplėstinį išvedimą ir adresuojamą srautinį šifravimą.
 
-Atliekant bandymus 6 `x86_64` ir `aarch64` hostuose, viso ilgio pjūvių pralaidumas užėmė pirmąją vietą tarp 16 testuotų algoritmų, `HashMap` – pirmąją vietą tarp kokybės patikrą praėjusių algoritmų, o 32 / 64 / 128 / 256 bitų **visi be nė vieno nepavykimo praėjo [smhasher3](https://crates.io/crates/smhasher3) 20 statistinės kokybės testų rinkinių** (nekriptografiniam naudojimui, kriptografinio atsparumo kolizijoms garantija neteikiama).
+Atliekant bandymus 6 `x86_64` ir `aarch64` hostuose, viso ilgio pjūvių pralaidumas užėmė pirmąją vietą tarp 16 testuotų algoritmų, `HashMap` – pirmąją vietą tarp kokybės patikrą praėjusių algoritmų, o 32 / 64 / 128 / 256 bitų visi be nė vieno nepavykimo praėjo [smhasher3](https://crates.io/crates/smhasher3) 20 statistinės kokybės testų rinkinių (nekriptografiniam naudojimui, kriptografinio atsparumo kolizijoms garantija neteikiama).
 
 Bendrosios nekriptografinės maišos funkcijos dažnai susiduria su dviejų tipų inžineriniais kompromisais:
 

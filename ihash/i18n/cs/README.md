@@ -2,7 +2,7 @@
 
 Multiplatformní nekryptografická hashovací knihovna založená na rundovní funkci AES, podporující rozšířitelný výstup a adresovatelnou proudovou šifru.
 
-V měřeních na 6 hostitelích `x86_64` a `aarch64` se propustnost řezů plné délky umístila na prvním místě mezi 16 testovanými algoritmy, `HashMap` se umístil na prvním místě mezi algoritmy, které prošly kontrolou kvality, a 32 / 64 / 128 / 256 bitů **prošlo bez jediného selhání všemi 20 sadami statistických kontrol kvality [smhasher3](https://crates.io/crates/smhasher3)** (pro nekryptografické účely, neposkytuje kryptografickou záruku odolnosti proti kolizím).
+V měřeních na 6 hostitelích `x86_64` a `aarch64` se propustnost řezů plné délky umístila na prvním místě mezi 16 testovanými algoritmy, `HashMap` se umístil na prvním místě mezi algoritmy, které prošly kontrolou kvality, a 32 / 64 / 128 / 256 bitů prošlo bez jediného selhání všemi 20 sadami statistických kontrol kvality [smhasher3](https://crates.io/crates/smhasher3) (pro nekryptografické účely, neposkytuje kryptografickou záruku odolnosti proti kolizím).
 
 Univerzální nekryptografické hashovací funkce často čelí dvěma typům inženýrských kompromisů:
 

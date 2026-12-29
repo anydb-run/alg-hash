@@ -2,7 +2,7 @@
 
 Biblioteca hash no criptográfica multiplataforma basada en la función de ronda AES, con salida extensible y cifrado de flujo direccionable.
 
-En pruebas reales en 6 máquinas `x86_64` y `aarch64`, el throughput de slices de longitud completa ocupó el primer lugar entre los 16 algoritmos evaluados, y `HashMap` ocupó el primer lugar entre los algoritmos que pasaron la verificación de calidad, y además las variantes de 32 / 64 / 128 / 256 bits **superaron sin fallos las 20 suites de pruebas estadísticas de calidad de [smhasher3](https://crates.io/crates/smhasher3)** (uso no criptográfico, no ofrecen garantías de resistencia a colisiones criptográficas).
+En pruebas reales en 6 máquinas `x86_64` y `aarch64`, el throughput de slices de longitud completa ocupó el primer lugar entre los 16 algoritmos evaluados, y `HashMap` ocupó el primer lugar entre los algoritmos que pasaron la verificación de calidad, y además las variantes de 32 / 64 / 128 / 256 bits superaron sin fallos las 20 suites de pruebas estadísticas de calidad de [smhasher3](https://crates.io/crates/smhasher3) (uso no criptográfico, no ofrecen garantías de resistencia a colisiones criptográficas).
 
 Los hash genéricos no criptográficos suelen enfrentar dos tipos de decisiones de ingeniería:
 

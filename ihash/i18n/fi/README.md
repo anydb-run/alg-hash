@@ -2,7 +2,7 @@
 
 AES-vaihefunktioon perustuva alustarippumaton ei-kryptografinen hajautuskirjasto, joka tukee laajennettua tulostetta ja osoitettavaa virtauskoodia.
 
-Kuuden `x86_64`- ja `aarch64`-isännän suorittamissa testeissä täysipituisten viipaleiden läpäisykapasiteetti oli testattujen 16 algoritmin paras, ja `HashMap` oli laatutestit läpäisseiden algoritmien paras. Lisäksi 32 / 64 / 128 / 256-bittiset versiot läpäisivät **kaikki ilman yhtäkään epäonnistumista [smhasher3](https://crates.io/crates/smhasher3) -kirjaston 20 tilastollista laatutestiä** (ei kryptografiseen käyttöön, eikä tarjoa kryptografista törmäyskestävyyttä).
+Kuuden `x86_64`- ja `aarch64`-isännän suorittamissa testeissä täysipituisten viipaleiden läpäisykapasiteetti oli testattujen 16 algoritmin paras, ja `HashMap` oli laatutestit läpäisseiden algoritmien paras. Lisäksi 32 / 64 / 128 / 256-bittiset versiot läpäisivät kaikki ilman yhtäkään epäonnistumista [smhasher3](https://crates.io/crates/smhasher3) -kirjaston 20 tilastollista laatutestiä (ei kryptografiseen käyttöön, eikä tarjoa kryptografista törmäyskestävyyttä).
 
 Yleiset ei-kryptografiset tiivisteet kohtaavat tyypillisesti kaksi insinööristä kompromissia:
 

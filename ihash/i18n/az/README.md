@@ -2,7 +2,7 @@
 
 AES dövr funksiyasına əsaslanan platformalararası kriptoloji olmayan hash kitabxanası, genişlənmiş çıxış və ünvanlanma qabilməli axın şifrəsinə dəstək verir.
 
-6 ədəd `x86_64` və `aarch64` hostunda aparılan reallıq testlərində tam uzunluqlu kəsik emalı 16 qiymətləndirilən alqoritm arasında birinci yerdədir, `HashMap` isə keyfiyyət yoxlarından keçən alqoritmalar arasında birincidir və 32 / 64 / 128 / 256 bit **hamısı [smhasher3](https://crates.io/crates/smhasher3) 20 statistik keyfiyyət testini sıfır uğursuzluqla keçdi** (kriptoloji istifadə üçün nəzərdə tutulmayıb, kriptoloji toqquşmaya davamlılıq zəmanı verilmir).
+6 ədəd `x86_64` və `aarch64` hostunda aparılan reallıq testlərində tam uzunluqlu kəsik emalı 16 qiymətləndirilən alqoritm arasında birinci yerdədir, `HashMap` isə keyfiyyət yoxlarından keçən alqoritmalar arasında birincidir və 32 / 64 / 128 / 256 bit hamısı [smhasher3](https://crates.io/crates/smhasher3) 20 statistik keyfiyyət testini sıfır uğursuzluqla keçdi (kriptoloji istifadə üçün nəzərdə tutulmayıb, kriptoloji toqquşmaya davamlılıq zəmanı verilmir).
 
 Ümumi qeyri-kriptoqrafik heşlər çox vaxt iki növ mühəndis kompromisi ilə üzləşir:
 

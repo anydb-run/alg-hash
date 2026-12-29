@@ -2,7 +2,7 @@
 
 Pustaka hash non-kriptografi lintas platform berbasis fungsi ronde AES, mendukung output yang dapat diperluas dan stream cipher yang dapat dialamatkan.
 
-Dalam pengujian nyata pada 6 host `x86_64` dan `aarch64`, throughput slice panjang penuh menempati peringkat pertama dari 16 algoritma yang diuji, `HashMap` menempati peringkat pertama di antara algoritma yang lulus uji kualitas, dan 32 / 64 / 128 / 256 bit **semuanya lulus tanpa satu pun kegagalan dari 20 set pengujian kualitas statistik [smhasher3](https://crates.io/crates/smhasher3)** (untuk penggunaan non-kriptografi, tidak memberikan jaminan anti-tabrakan kriptografis).
+Dalam pengujian nyata pada 6 host `x86_64` dan `aarch64`, throughput slice panjang penuh menempati peringkat pertama dari 16 algoritma yang diuji, `HashMap` menempati peringkat pertama di antara algoritma yang lulus uji kualitas, dan 32 / 64 / 128 / 256 bit semuanya lulus tanpa satu pun kegagalan dari 20 set pengujian kualitas statistik [smhasher3](https://crates.io/crates/smhasher3) (untuk penggunaan non-kriptografi, tidak memberikan jaminan anti-tabrakan kriptografis).
 
 Hash non-kriptografi umum sering menghadapi dua jenis trade-off rekayasa:
 
